@@ -55,7 +55,7 @@ This is the crew band that sits just above the prompt during a live run (colors 
 ⌐■-■ ●●●●●●● shipped · 31:00 · I: 7.9M / O: 176k ─────────────────────────────────────────────────────────────
 ```
 
-The grill (frame 2) runs in the transcript: a one-line manifest — `grill · N questions · a🔴 b🟡 c🟢` + a rule — then 🔴 → 🟡 one/few at a time, each as a 3-line card `🔴 n/N ▰▰▱▱▱▱▱▱▱▱` / question / → recommendation, 🟢 batched at the end; questions come from the plan's own decision tree, ✅ acceptance criteria (`derived` rows are 🔴), 💥 blast radius, 📈 scorecard, and 🧯 error-handling `needs-context` rows; each row you defer lands under state.md `## ❓ Open questions`.
+The grill (frame 2) runs in the transcript: a one-line manifest — `grill · N questions · a🔴 b🟡 · d decided` + a rule — then 🔴 → 🟡 one/few at a time, each card `🔴 n/N ▰▰▱▱▱▱▱▱▱▱` / question / ↳ why / A·B options with +/− / → recommendation; after every answer the queue is re-triaged (`−2 settled by your last answer`); the questions it decided itself come last in one overridable list; questions come from the plan's own decision tree, ✅ acceptance criteria (`derived` rows are 🔴), 💥 blast radius, 📈 scorecard, and 🧯 error-handling `needs-context` rows; each row you defer lands under state.md `## ❓ Open questions`.
 
 Gate 1 card (after frame 3; plan.md only needs opening when a line raises doubt):
 
