@@ -158,50 +158,71 @@ already routed the tier).
      (see the blast-radius walk below), and grep a specific caller/test/config ONLY when you
      actually doubt a row. Any question the plan already answers, answer yourself and drop —
      never ask me what the code or the plan already says.
+   - ASK ONLY REAL AMBIGUITY. Keep a question for me only when BOTH hold: (1) at least two
+     answers are defensible from what you know (not one obvious pick plus straw men), and (2) a
+     wrong pick is costly: hard to undo, changes scope or contract, or is a business call the
+     code can't settle. Anything else you DECIDE yourself: take the obvious answer, fold it into
+     plan.md and record `[answered] <question> → <answer> (grilled, decided)`. Fewer, better
+     questions beat a long queue. LB rows and `derived` criteria are never decided (always 🔴).
    - Grade every remaining question:
        🔴 ARCH — the answer changes the architecture, data model, or scope
        🟡 BEHAVIOR — edge cases, error handling, UX semantics
-       🟢 PREF — naming, defaults, cosmetics; safe to auto-resolve with your recommendation
+       🟢 PREF — naming, defaults, cosmetics; never asked, always decided
      Then flag 🎨 VISUAL any question (whatever its grade) whose real answer is how something
      LOOKS: layout, screen or output shape, which states show, terminal/CLI rendering. Words
      settle these badly. Ask 🎨 questions right after the 🔴 ones (one picked screen settles
-     several 🟡 at once), each with a fourth line `🎨 prototype it? (y / answer in words)`;
+     several 🟡 at once), each with a last line `🎨 prototype it? (y / answer in words)`;
      `y` → invoke the `anderson:proto` skill with `<question> --task <task>` and fold its pick
      like any answer (a `source: design` criterion + a ✓ Decisions row). The tally adds
      `<v>🎨` when any are flagged. Never prototype in auto mode.
-   - NO 🔴 AND NO 🎨 → no conversation. Apply the early-exit rule below before question 1 (🟢 →
-     your recommendation, `[answered] … (grilled, default)`; 🟡 → `[open]`), print ONE block
+   - NO 🔴 AND NO 🎨 → no conversation. Apply the early-exit rule below before question 1 (🟡 →
+     `[open]`; decided ones are already recorded), print ONE block
      ```
      grill · <N> questions · no 🔴 · skipped
        🟡 <question> → [open]
-       🟢 <question> → <answer>
+       decided <question> → <answer>
      ```
      set stage=plan_review and go to step 5. Gate 1 still shows every line, so you can override.
      LB rows and `derived` criteria are always 🔴, so they never take this path.
    - Print the manifest as the FIRST thing in the grill — ONE header line + a rule,
-     nothing else, so I see the grilling level at a glance (substitute real counts; omit a
-     grade from the tally when its count is 0):
+     nothing else, so I see the grilling level at a glance (N = questions you will ask, d = ones
+     you decided; substitute real counts; omit a term when its count is 0):
      ```
-     grill · <N> questions · <a>🔴  <b>🟡  <c>🟢
+     grill · <N> questions · <a>🔴  <b>🟡 · <d> decided
      ──────────────────────────
      ```
-   - Order strictly 🔴 → 🟡 → 🟢 (early answers constrain later ones). 🔴 ONE at a time
-     (answers cascade); independent 🟡 may pair 2–3 per message when no answer affects
-     another; 🟢 one batch. Wait for my answer before the next message. EACH question
-     carries your recommended answer so I can just confirm; never restate plan.md content.
-   - Print each question in EXACTLY this shape — three lines (four for 🎨), the grade dot (🔴/🟡/🟢) the ONLY
-     emoji (plus 🎨 opening the fourth line), the bar 10 cells (▰ filled / ▱ empty) with filled = round((n−1)/N × 10) so it grows
-     as answers land (empty at the first question), the recommendation the only follow-on line:
+   - Order strictly 🔴 → 🟡 (early answers constrain later ones). 🔴 ONE at a time (answers
+     cascade); independent 🟡 may pair 2–3 per message when no answer affects another. Wait
+     for my answer before the next message. Never restate plan.md content.
+   - Print each question in this shape, the grade dot (🔴/🟡) the ONLY emoji (plus 🎨 opening a
+     last line), the bar 10 cells (▰ filled / ▱ empty) with filled = round((n−1)/N × 10) so it
+     grows as answers land (empty at the first question):
      ```
      🔴 <n>/<N>  ▰▰▱▱▱▱▱▱▱▱
         <one-line question>
-        → <your recommended answer>
+        ↳ <why it matters: what this decides, what breaks if it goes the wrong way>
+        A <option>   + <upside>   − <cost>
+        B <option>   + <upside>   − <cost>
+        → <A|B> · <the reason that tips it>
      ```
-     If an answer spawns a new question, grow <N> honestly and slot the new one by grade; do
-     NOT reprint the manifest — the only drift signal is a dim trailing note on the next
-     header line: `🔴 <n>/<N>  <bar>   +1 from your last answer`.
-   - 🟢 batch: present ALL preference questions together in ONE message, each with its
-     recommendation; a single "defaults fine" accepts every recommendation at once.
+     A question that survived triage deserves its context, so I never have to ask why: the ↳
+     line may run to 2 lines, options 2–3, each + / − a few words. A ratification (LB row,
+     `derived` criterion, `needs-context` row with one obvious handling) drops the option
+     lines: question, ↳, then `→ <your proposed answer> · <reason>`.
+   - RE-TRIAGE AFTER EVERY ANSWER, before the next question: walk the remaining queue against
+     what I just said. A question my answer settles or makes moot: drop it, record
+     `[answered] <question> → <answer> (grilled, follows from <the question I answered>)`, fold
+     it into plan.md. One that is now obvious: decide it (rule above). One my answer spawns:
+     add it and slot it by grade. Never ask what my earlier answers already settled. Do NOT
+     reprint the manifest; the only drift signal is a dim trailing note on the next header
+     line, real counts: `🔴 <n>/<N>  <bar>   −2 settled by your last answer` (or `+1 from …`).
+   - DECIDED BLOCK, after the last asked question (skip when d = 0): ONE message listing every
+     decided question, numbered, so I can catch a bad call before review:
+     ```
+     decided · reply a number to override, or go
+       1  <short question>   → <answer>
+     ```
+     A number → I give the new answer; fold it in and re-record that row `(grilled)`.
    - After each resolved decision, fold it into plan.md (update the affected section; record
      non-obvious choices under a `## Decisions` heading).
    - Walk the "✅ Acceptance criteria" table: every `derived` row is a 🔴 question (confirm /
@@ -227,8 +248,7 @@ already routed the tier).
      guessed the target and I never ratified it: the single most expensive way to ship the wrong
      thing, so the gate refuses to advance while any remains (below).
    - Continue until I signal shared understanding ("done", "good", "go to review") or no open
-     branches remain. On early exit: auto-resolve any unasked 🟢 to your recommendations
-     (record each as `[answered] … → … (grilled, default)`), and record any unasked 🟡 (and any
+     branches remain. On early exit: still print the DECIDED BLOCK, and record any unasked 🟡 (and any
      🔴 that is NOT an LB row) as `[open]` — an early exit skips questions, it never silently
      decides the big ones, and it can NEVER skip an LB row. If any LB row is still ✗, do not exit:
      print the unconfirmed LB rows and ask me to resolve them. Only once every LB row is ✓ set
