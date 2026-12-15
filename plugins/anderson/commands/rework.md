@@ -9,17 +9,22 @@ Task slug = "$ARGUMENTS". Blocking findings are already in state.md "Still open"
 REWORK CLASS: a rework round costs only the checks its findings need. Pick the class BEFORE any
 edit; it only ever goes up, never down.
 - Round class = the highest tag in "Still open" (edit < local < deep). An untagged finding counts
-  as `deep`. A security finding (raised or confirmed by SERAPH) is never below `local`.
-  A second rework round or later (state.md `iteration` ≥ 2 before this round starts) is `deep`:
-  a fix that did not hold once needs a fresh full read.
+  as `local`. A security finding (raised or confirmed by SERAPH) is never below `local`.
+  A RECURRING finding (tagged ` · recurs`: the last review ruled it still open after a fix) makes
+  the round `deep`: a fix that did not hold needs a fresh full read. A second round without one
+  stays at its tags.
+- DEEP CAP: `deep` runs only at tier HARD or CRITICAL. Below HARD a `deep` round runs as `local`
+  with no size limit (NORMAL's first review was one opus/high seat; a full re-read buys little).
+  Target: `deep` in at most 25% of rework rounds (`runlog.py --summary` flags it).
 - Snapshot first: `rework_base:` in the state.md STATE block = `git stash create` output, or
   `git rev-parse HEAD` when that prints nothing (a clean tree). It changes nothing on disk.
   `git diff <rework_base>` is then this round's delta; a file the round creates is untracked, so
   add the new paths from `git status --short` and read them whole.
 - After the fix, MEASURE the delta (`git diff --stat <rework_base>` + new files) and raise the
   class when it outgrew its tag: an `edit` round that changed anything but prose (docs,
-  comments, strings shown to people) → `local`; a delta over 100 changed lines, or a file no
-  finding named → `deep`. A raised class runs its own checks on top of what already ran.
+  comments, strings shown to people) → `local`; over 200 changed lines, or a file no finding
+  named → `deep` (then the DEEP CAP). Test files count toward neither: a fix that adds its test
+  is expected. A raised class runs its own checks on top of what already ran.
 - Append `- rework_class: <class>` (the final one) under `## Done so far`.
 
 Then, by class:
@@ -34,8 +39,8 @@ Then, by class:
   crew = only the lenses that raised a finding in "Still open" (their PERSONA, same agent as their
   last seat); scope = the delta. Then AGENT SMITH on the tier's agent, told: "VERIFY ROUND for
   task <task>: rework_base <sha>. Review ONLY `git diff <rework_base>` plus the new files
-  <list>. For each 'Still open' item, rule closed or still open with one line why. Block on a new
-  bug inside the delta; do not re-review code outside it." The full-review rules (criteria,
+  <list>. For each 'Still open' item, rule closed or still open with one line why; tag a still
+  open item ` · recurs`. Block on a new bug inside the delta; do not re-review code outside it." The full-review rules (criteria,
   evidence, typecheck) apply only to the criteria rows a finding names.
 - DEEP: run `${CLAUDE_PLUGIN_ROOT}/commands/approve-plan.md` top to bottom, as written
   (iteration += 1 and the max_iterations exit, re-tier, TIER LINE, implement, TRINITY on red,

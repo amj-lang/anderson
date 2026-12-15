@@ -608,7 +608,8 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
       iv. Budget: if `rework_round > max_iterations` → abort (`stage: aborted`, reason `budget`).
       v. Otherwise: update `open_findings:`, pick the REWORK CLASS per `commands/rework.md`
          (snapshot `rework_base:`, class from the `fix:` tags, measure the delta, only escalates;
-         `rework_round > 1` is `deep`) and append `- rework_class: <class>` under `## Done so far`:
+         a ` · recurs` finding is `deep`; DEEP CAP: below HARD `deep` runs as `local`) and append
+         `- rework_class: <class>` under `## Done so far`:
          - EDIT: apply each fix yourself as the finding states it, run lint, measure the delta.
            Still `edit` → re-enter at step 7b for the tamper guard + CI veto only (no panel, no
            crew), and list the edits in the PR body under `Rework (edit, unreviewed)`.

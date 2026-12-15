@@ -85,6 +85,9 @@ class TestReworkClasses(unittest.TestCase):
             for want in ("rework_base", "rework_class:", "VERIFY ROUND"):
                 self.assertIn(want, t)
         self.assertIn("never below `local`", rework)
+        self.assertIn("DEEP CAP", rework)
+        self.assertIn("DEEP CAP", auto)
+        self.assertIn("· recurs", read(AGENTS, "reviewer.md"))
 
 
 class TestAutoGrillHandoff(unittest.TestCase):
