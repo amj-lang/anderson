@@ -148,9 +148,11 @@ blocking items into "Still open", each ending ` · fix: edit|local|deep` (the re
 `/anderson:rework`): `edit` = prose only (docs, comments, strings shown to people), the fix
 written out in the finding so it can be applied as stated; `local` = a behavior fix inside the
 hunks the finding names; `deep` = crosses files, changes the design, or a criterion fails. When
-unsure, the higher one. Security findings are never `edit`.
+unsure, `local`. Security findings are never `edit`. A finding you raised last round that is
+still open after its fix ends ` · recurs`.
 VERIFY ROUND: when the invocation says so, review only the delta it names (`git diff
 <rework_base>` plus the new files it lists). Rule each "Still open" item closed or still open,
-one line why; block only on a new bug inside the delta. Remove closed items from "Still open". House style: lead with the verdict; tables/bullets over prose;
+one line why; tag a still open item ` · recurs`; block only on a new bug inside the delta. Remove
+closed items from "Still open". House style: lead with the verdict; tables/bullets over prose;
 one line per item; no preamble, restating, or praise — prose only when a table can't carry the
 relation. Stop.

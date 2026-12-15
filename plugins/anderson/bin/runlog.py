@@ -161,6 +161,11 @@ def summary(runs):
     classes = Counter(c for r in runs for c in r.get("rework_classes", []))
     if classes:
         lines.append("rework class " + " · ".join(f"{c} {classes[c]}" for c in ("edit", "local", "deep")))
+        for t in sorted(tiers):  # DEEP CAP target (rework.md): deep in at most 25% of rounds
+            cs = [c for r in runs if r["state"].get("tier", "?") == t for c in r.get("rework_classes", [])]
+            if cs:
+                pct = 100 * cs.count("deep") / len(cs)
+                lines.append(f"{t:<9} rework rounds {len(cs):>3} · deep {pct:.0f}%" + (" ⚠ over 25%" if pct > 25 else ""))
     lines += blocking_by_ctx(runs)
     return "\n".join(lines)
 

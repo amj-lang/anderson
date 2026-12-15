@@ -93,6 +93,7 @@ class TestRunlog(unittest.TestCase):
         self.assertNotIn("SERAPH       plan review", out)
         self.assertEqual(rec["rework_classes"], ["local", "deep"])
         self.assertIn("rework class edit 0 · local 1 · deep 1", out)
+        self.assertRegex(out, r"hard\s+rework rounds\s+2 · deep 50% ⚠ over 25%")
 
     def test_old_lines_and_garbage_ledger_print_na(self):
         old = {"outcome": "shipped", "state": {"tier": "normal", "iteration": "1"}, "crew_tally": {}}
