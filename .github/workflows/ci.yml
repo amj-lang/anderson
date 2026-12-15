@@ -76,6 +76,11 @@ jobs:
             echo "::error::plugins/anderson changed but version not bumped (still $HEAD_VER) — bump plugin.json + marketplace.json"
             exit 1
           fi
+          # A branch cut before main's last release can differ from base yet sit below it.
+          if ! printf '%s\n' "$BASE_VER" "$HEAD_VER" | sort -V -C; then
+            echo "::error::version $HEAD_VER is below main's $BASE_VER — rebase and bump above $BASE_VER"
+            exit 1
+          fi
           echo "version bumped $BASE_VER -> $HEAD_VER"
 
   release:
