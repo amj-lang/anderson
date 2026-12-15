@@ -111,6 +111,7 @@ def record(task_dir, mode, outcome, pr):
         "plan_tally": tally(text, "plan_tally"),
         "diff_votes": re.findall(r"diff_vote_\S+:.*", text),
         "blocking": [int(n) for n in re.findall(r"\bdiff_blocking:\s*(\d+)", text)],
+        "rework_classes": re.findall(r"\brework_class:\s*(edit|local|deep)\b", text),
         **extra,
         "scorecard": score,
         "tier_line": tier_line,
@@ -157,6 +158,9 @@ def summary(runs):
             plan[p, 1] += n
     lines += [f"{p:<12} plan review · confirmed {plan[p, 0]}/{plan[p, 1]} raised"
               for p in PERSONAS if plan[p, 1]]
+    classes = Counter(c for r in runs for c in r.get("rework_classes", []))
+    if classes:
+        lines.append("rework class " + " · ".join(f"{c} {classes[c]}" for c in ("edit", "local", "deep")))
     lines += blocking_by_ctx(runs)
     return "\n".join(lines)
 

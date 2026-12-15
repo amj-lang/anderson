@@ -144,6 +144,13 @@ ship | fix_first
 
 Record the verdict into state.md (`diff_verdict: ship | fix_first`), append
 `- diff_blocking: <n>` (blocking findings this round, 0 on ship) under `## Done so far`, and copy any
-blocking items into "Still open". House style: lead with the verdict; tables/bullets over prose;
+blocking items into "Still open", each ending ` · fix: edit|local|deep` (the rework round's size,
+`/anderson:rework`): `edit` = prose only (docs, comments, strings shown to people), the fix
+written out in the finding so it can be applied as stated; `local` = a behavior fix inside the
+hunks the finding names; `deep` = crosses files, changes the design, or a criterion fails. When
+unsure, the higher one. Security findings are never `edit`.
+VERIFY ROUND: when the invocation says so, review only the delta it names (`git diff
+<rework_base>` plus the new files it lists). Rule each "Still open" item closed or still open,
+one line why; block only on a new bug inside the delta. Remove closed items from "Still open". House style: lead with the verdict; tables/bullets over prose;
 one line per item; no preamble, restating, or praise — prose only when a table can't carry the
 relation. Stop.

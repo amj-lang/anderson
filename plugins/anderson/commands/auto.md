@@ -606,11 +606,19 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
              (`stage: aborted`, reason `no-convergence`, list the recurring findings), print, STOP.
            Otherwise (findings shrinking normally): continue to iv.
       iv. Budget: if `rework_round > max_iterations` → abort (`stage: aborted`, reason `budget`).
-      v. Otherwise: update `open_findings:`, invoke the **implementer** again (fix ONLY "Still open"
-         — review findings; a red suite goes to REPAIR at step 6b instead, and if the implementer's
-         round leaves the frozen test red, step 6d routes there too),
-         then re-enter the diff gate at step 7b — tamper guard + CI veto (re-push → re-await) +
-         tier-sized panel all re-run on the new diff. Bounded by max_iterations.
+      v. Otherwise: update `open_findings:`, pick the REWORK CLASS per `commands/rework.md`
+         (snapshot `rework_base:`, class from the `fix:` tags, measure the delta, only escalates;
+         `rework_round > 1` is `deep`) and append `- rework_class: <class>` under `## Done so far`:
+         - EDIT: apply each fix yourself as the finding states it, run lint, measure the delta.
+           Still `edit` → re-enter at step 7b for the tamper guard + CI veto only (no panel, no
+           crew), and list the edits in the PR body under `Rework (edit, unreviewed)`.
+         - LOCAL / DEEP: invoke the **implementer** again (fix ONLY "Still open" — review
+           findings; a red suite goes to REPAIR at step 6b instead, and if the implementer's
+           round leaves the frozen test red, step 6d routes there too), then re-enter the diff
+           gate at step 7b — tamper guard + CI veto (re-push → re-await) all re-run. LOCAL: the
+           panel is AGENT SMITH alone as a VERIFY ROUND on the delta (rework.md), plus only the
+           crew lenses that raised an open finding. DEEP: the tier-sized panel on the whole diff.
+         Bounded by max_iterations.
 
 8. SHIP — push branch and open a draft PR.
 

@@ -71,6 +71,22 @@ class TestTierRuleDrift(unittest.TestCase):
         self.assertIn("Testability ≥ 7", labels)
 
 
+class TestReworkClasses(unittest.TestCase):
+    """The reviewer tags each finding; rework and auto route on the tag; neither may drop it."""
+
+    def test_tag_and_routing_stay_in_sync(self):
+        def read(*p):
+            with open(os.path.join(*p), encoding="utf-8") as f:
+                return f.read()
+        self.assertIn("fix: edit|local|deep", read(AGENTS, "reviewer.md"))
+        self.assertIn("VERIFY ROUND", read(AGENTS, "reviewer.md"))
+        rework, auto = read(COMMANDS, "rework.md"), read(COMMANDS, "auto.md")
+        for t in (rework, auto):
+            for want in ("rework_base", "rework_class:", "VERIFY ROUND"):
+                self.assertIn(want, t)
+        self.assertIn("never below `local`", rework)
+
+
 class TestAutoGrillHandoff(unittest.TestCase):
     """Auto stops on a 🔴 question and start.md must pick the task up at the grill."""
 
