@@ -14,9 +14,14 @@ the real diff. **First match wins, top-down. Tier only escalates.**
 | Tier | Rule |
 |---|---|
 | CRITICAL | `Risk ≥ 9` |
-| HARD | `Risk ≥ 7` OR `Coupling ≥ 8` OR `Confidence ≤ 3` OR `Testability ≥ 7` OR the change *alters* an auth/permission check, secret/crypto handling, locking/concurrency, or builds a shell command / filesystem path from external input OR adds/changes an externally reachable entry point (HTTP route, server action, RPC/GraphQL resolver, webhook, CLI/IPC handler) or the input validation in front of one |
+| HARD | `Risk ≥ 7` OR `Coupling ≥ 8` OR `Confidence ≤ 3` OR `Testability ≥ 7` OR (`Risk ≥ 5` AND the sensitive clause) |
+| NORMAL + SERAPH | the sensitive clause with `Risk < 5`: tier normal, `sensitive: yes` in state.md, every crew.py call adds `--hint security` |
 | TRIVIAL | `Risk ≤ 2` AND `Coupling ≤ 3` AND `Confidence ≥ 8` |
 | NORMAL | everything else |
+
+The sensitive clause: the change *alters* an auth/permission check, secret/crypto handling, locking/concurrency, or builds a shell command / filesystem path from external input, OR adds/changes an externally reachable entry point (HTTP route, server action, RPC/GraphQL resolver, webhook, CLI/IPC handler) or the input validation in front of one.
+
+Why the Risk split: the 0.76 replay showed the sensitive and entry-point clauses, not the Scorecard thresholds, decide most HARDs. A low-risk change to a route still needs a security read, not a fable/high verdict, so it gets SERAPH (opus/high) at both reviews and a NORMAL AGENT SMITH. It never drops to TRIVIAL.
 
 Re-tier triggers at the diff gate: the tier rule applied to the Scorecard's Reviewer column
 (a plan the reviewer scored out of TRIVIAL gets a diff review), and `≥400` changed lines OR `≥15 files`, excluding tests, lockfiles and generated files → at least HARD. "Generated" = marked `linguist-generated` in `.gitattributes` or carrying a generated / do-not-edit header; vendored and minified code counts toward the size.
@@ -154,8 +159,8 @@ Why it is safe to skip the diff review there, and only there:
 - The tier is checked three times. The planner scores it, the plan-reviewer re-scores it in the
   Reviewer column, and the real diff is measured. Any one of them above TRIVIAL brings the diff
   review back; the tier only escalates.
-- The HARD rule runs first, so a change to auth, secrets, concurrency or an entry point is never
-  TRIVIAL, whatever its scores.
+- The sensitive clause runs first, so a change to auth, secrets, concurrency or an entry point is never
+  TRIVIAL, whatever its scores: HARD at Risk 5 and up, NORMAL + SERAPH below.
 - The 4 trivial runs in `runs.jsonl` had 0 rework rounds: the diff review found nothing to send
   back at this tier.
 - You still read the diff at Gate 2 (gated) or on the draft PR (auto), and both say no review ran.

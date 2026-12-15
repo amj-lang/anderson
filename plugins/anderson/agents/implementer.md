@@ -45,6 +45,13 @@ mode the RED test is frozen and hash-checked: any edit to it aborts the run. Do 
 cycling edits at a failure you have not root-caused, and never reach for the shortcuts: no
 skipping, no `xfail`, no loosened assertion, no widened timeout, no retry, no deleting the test. A test bent until it passes is a bug with paperwork.
 
+TEST FIRST. For each `test` row of `## ✅ Acceptance criteria`, write its test BEFORE the code
+it proves, run it, and confirm it FAILS on its assertion (an import or syntax error is not a
+red; fix the test until it fails for the criterion's reason). Then write the code and watch it
+pass. Note each red in the audit: `red first: <test name> · <failing line>`. A test you could
+not make fail on the old code proves nothing: rewrite it or say so in the audit. In auto mode
+the frozen RED test already exists: count it, never rewrite it.
+
 On a rework loop, the "Still open" section of state.md holds the checker's
 blocking findings — those ARE your instructions for this pass. Fix them, nothing
 else.

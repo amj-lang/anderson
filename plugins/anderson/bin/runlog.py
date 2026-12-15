@@ -58,7 +58,10 @@ def cost(task_dir):
                     seats.setdefault(d["stage"], []).append(d)
     except (OSError, ValueError):
         pass
-    return {s: {"tokens": sum(d["tokens"] for d in ds), "ms": _union_ms(ds)} for s, ds in seats.items()}
+    # billed: tokens at API billing weights (band.ts billedTokens); ledgers before 0.79.0 have none.
+    return {s: {"tokens": sum(d["tokens"] for d in ds), "ms": _union_ms(ds),
+                **({"billed": sum(d["billed"] for d in ds)} if all(_num(d.get("billed")) for d in ds) else {})}
+            for s, ds in seats.items()}
 
 
 def _union_ms(ds):
@@ -95,6 +98,8 @@ def record(task_dir, mode, outcome, pr):
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     extra = {"cost": ledger, "tokens": sum(c["tokens"] for c in ledger.values()),
              "duration_ms": sum(c["ms"] for c in ledger.values())} if ledger else {}
+    if ledger and all("billed" in c for c in ledger.values()):
+        extra["billed"] = sum(c["billed"] for c in ledger.values())
     return {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "repo": os.path.basename(top.stdout.strip()) or None,
@@ -138,7 +143,9 @@ def summary(runs):
         rs = [r for r in runs if r["state"].get("tier", "?") == t]
         tok = [r["tokens"] for r in rs if "tokens" in r]
         dur = [r["duration_ms"] for r in rs if "duration_ms" in r]
+        bil = [r["billed"] for r in rs if "billed" in r]
         lines.append(f"{t:<9} runs {len(rs):>3} · tokens med {f'{median(tok) / 1000:.0f}k' if tok else 'n/a'}"
+                     f" · billed med {f'{median(bil) / 1000:.0f}k' if bil else 'n/a'}"
                      f" · time med {f'{median(dur) / 60000:.0f}m' if dur else 'n/a'}"
                      f" · rework {sum(rework_rounds(r['state']) > 0 for r in rs)}/{len(rs)}")
     lines += [f"{p:<12} seated {seated[p]:>3} · confirmed {ok[p]}/{raised[p]} raised"
@@ -155,17 +162,17 @@ def summary(runs):
 
 
 def blocking_by_ctx(runs):
-    """First-round diff-review blocking findings vs implement-stage tokens: where quality drops is
-    where the planner's slicing line (SIZE, 250k) belongs. Runs missing either number are skipped."""
-    buckets = {"<100k": [], "100-250k": [], "250k+": []}
+    """First-round diff-review blocking findings vs the plan's Size estimate: where quality drops is
+    where the planner's slicing line (SIZE, 100k) belongs. Runs missing either number are skipped."""
+    buckets = {"<100k": [], "100-200k": [], "200k+": []}
     for r in runs:
-        tok = r.get("cost", {}).get("implement", {}).get("tokens")
-        if tok is None or not r.get("blocking"):
+        size = r.get("size_k")
+        if not _num(size) or not r.get("blocking"):
             continue
-        key = "<100k" if tok < 100_000 else "100-250k" if tok < 250_000 else "250k+"
+        key = "<100k" if size < 100 else "100-200k" if size < 200 else "200k+"
         buckets[key].append(r["blocking"][0])
-    return [f"implement {k:<8} runs {len(v):>3} · first-review blocking med {median(v):g}"
-            for k, v in buckets.items() if v]
+    return [f"size {k:<8} runs {len(v):>3} · first-review blocking med {median(v):g}"
+            f" · clean {sum(b == 0 for b in v)}/{len(v)}" for k, v in buckets.items() if v]
 
 
 if __name__ == "__main__":

@@ -27,12 +27,17 @@ Computed at step 3b from the planner's `## 📈 Scorecard` (it does not exist be
 planner runs, which is why the seed leaves `tier: pending`). First match wins, top-down:
   - CRITICAL — Risk ≥ 9.
   - HARD     — Risk ≥ 7 OR Coupling ≥ 8 OR Confidence ≤ 3 OR Testability ≥ 7 (needs a human/manual
-               tester), OR the change alters an auth/permission check, secret/crypto handling,
-               locking/concurrency, or builds a shell command / filesystem path from external input,
-               OR adds/changes an externally reachable entry point (HTTP route, server action,
-               RPC/GraphQL resolver, webhook, CLI/IPC handler) or the input validation in front of one.
+               tester), OR (Risk ≥ 5 AND the SENSITIVE CLAUSE hits).
+  - NORMAL + SERAPH — the SENSITIVE CLAUSE hits with Risk < 5: tier normal, and write
+               `sensitive: yes` to state.md. Never TRIVIAL.
   - TRIVIAL  — Risk ≤ 2 AND Coupling ≤ 3 AND Confidence ≥ 8 (all three, or it is not trivial).
   - NORMAL   — anything else (default).
+SENSITIVE CLAUSE: the change alters an auth/permission check, secret/crypto handling,
+locking/concurrency, or builds a shell command / filesystem path from external input, OR
+adds/changes an externally reachable entry point (HTTP route, server action, RPC/GraphQL
+resolver, webhook, CLI/IPC handler) or the input validation in front of one.
+`sensitive: yes` is sticky: every crew.py call of this task adds `security` to `--hint`, so SERAPH
+sits at both reviews.
 Record `tier: <trivial|normal|hard|critical>` in state.md. PROVISIONAL — `/anderson:approve-plan`
 re-tiers against the plan-reviewer's scores and the actual diff and takes the MAX
 (tier only ever escalates, never drops).
@@ -259,7 +264,8 @@ already routed the tier).
    PLAN CREW — who sits before THE ORACLE, so security and performance calls land in the plan,
    not in a rework after the code exists. From the repo root run
    `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --plan feature-research/<task>/plan.md --hint <lenses> <plan.md "Files touched">`
-   (lenses from plan.md's `**Crew hint:**` line; drop `--hint` when it says `none`): one line per
+   (lenses from plan.md's `**Crew hint:**` line, plus `security` when state.md has `sensitive: yes`;
+   drop `--hint` when that leaves none): one line per
    seat, `<lens> <PERSONA> <agent> <model/effort> <reason>`, or `none` (always `none` at TRIVIAL
    unless the hint names a lens). Only SERAPH and NIOBE sit here; THE MEROVINGIAN needs a diff. Record `plan_crew: <PERSONA + … | none>` in the state.md
    STATE block.
@@ -289,7 +295,7 @@ already routed the tier).
    the card gains the size + slices + contracts lines right under the What line, and its verdict
    line asks the split question instead:
    ```
-           size ~<N>k tokens → <n> slices (250k each)
+           size ~<N>k tokens → <n> slices (100k each)
            ├─ 1 <slice>      <c> criteria          ← this session
            └─ <k> <slice>    <c> criteria  ⟵ <depends on>
            contracts: <name> · <name>

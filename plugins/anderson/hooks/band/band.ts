@@ -43,7 +43,14 @@ export function persona(subagentType: string, prompt: string, model: string, eff
 
 /** One ledger line (cost.jsonl) for a finished seat; runlog.py folds these into the run record. */
 export const costLine = (s: Seat, end: number) =>
-  JSON.stringify({ stage: /^[a-z_-]+$/.test(s.stage ?? '') ? s.stage : '?', seat: s.name, model: s.model, tokens: s.tokens ?? 0, start: s.startedAt, end }) + '\n'
+  JSON.stringify({ stage: /^[a-z_-]+$/.test(s.stage ?? '') ? s.stage : '?', seat: s.name, model: s.model, tokens: s.tokens ?? 0, billed: s.billed ?? 0, start: s.startedAt, end }) + '\n'
+
+type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }
+/** Tokens weighted as the API bills them, in input-token units: a cache read costs 0.1×, a cache
+ *  write 1.25×, output 5×. Raw `tokens` is mostly cache reads, so steer cost by this one.
+ *  shortcut: same weights for every model (Fable ~2× Opus per token is not applied); add a per-model factor if seats move between models. */
+export const billedTokens = (u: Usage) =>
+  Math.round(u.input_tokens + 0.1 * (u.cache_read_input_tokens ?? 0) + 1.25 * (u.cache_creation_input_tokens ?? 0) + 5 * u.output_tokens)
 
 /** One-line verdict from a finished seat's answer. */
 export function verdict(answer: string, ok: boolean): { verdict: string; bad: boolean } {

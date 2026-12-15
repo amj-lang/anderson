@@ -64,7 +64,7 @@ PLAN_LENSES = ("security", "performance")
 def crew(tier, files, hints=(), plan=None):
     """plan: the plan.md lines at plan review (no diff yet), None at diff review."""
     hard = tier in ("hard", "critical")
-    # TRIVIAL (Risk ≤ 2, and the HARD rule already took anything touching auth/secrets/entry
+    # TRIVIAL (Risk ≤ 2, and the sensitive clause already took anything touching auth/secrets/entry
     # points) pays for no pattern seat at either review; only the plan's Crew hint seats one.
     plan_patterns = plan is not None and tier != "trivial"
     picks = {}

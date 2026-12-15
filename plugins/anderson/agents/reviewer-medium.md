@@ -22,6 +22,9 @@ plan's is out-of-scope creep — report it (blocking if it changes behavior). Fi
 names are expected (the test-fixer justified them): review them, don't flag them as creep.
 Read the plan, the audit, and the scoped diff. Hunt for what the audit does NOT mention within
 scope.
+READ THE HUNKS FIRST: judge from `git diff -U10` of the scope. Open a whole file, or grep outside
+the diff, only when a hunk raises a question it cannot answer (a caller, a type, the code around
+a changed guard), and read just the range that answers it. Never read every touched file end to end.
 
 Read the `## 📈 Scorecard` from the plan. Scale your review depth by Risk and
 Coupling: where either score is high (Risk ≥ 8 or Coupling ≥ 7), re-verify that the

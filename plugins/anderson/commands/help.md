@@ -46,7 +46,7 @@ ANDERSON — gated build loop: plan → grill → plan-review 🛑 → implement
             A one-line fix you can already see does not need anderson at all: just ask for it.
             See docs/tiering.md.
 
-  slices:   planner sizes the job (~tokens / 250k). 2+ slices → Gate 1 offers a split: slices
+  slices:   planner sizes the job (~tokens / 100k). 2+ slices → Gate 1 offers a split: slices
             stack on one branch, one draft PR (ready when the last ships), contracts between
             slices, slice 1 runs now. Each later slice re-grills only new questions; after each
             ship a ripple check flags contract changes, then offers the next slice (fresh session
