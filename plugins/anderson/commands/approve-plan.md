@@ -19,7 +19,9 @@ and generated files excluded; "generated" = marked `linguist-generated` in `.git
 auth/permission check, secret/crypto handling, locking/concurrency, or builds a shell command /
 filesystem path from external input, or adds/changes an externally reachable entry point
 (HTTP route, server action, RPC/GraphQL resolver, webhook, CLI/IPC handler) or the input
-validation in front of one → at least HARD. Write the resulting `tier:` back to state.md.
+validation in front of one → at least HARD at Risk ≥ 5 (the plan's Reviewer column, else Planner);
+with Risk < 5 it sets `sensitive: yes` in state.md and lifts TRIVIAL to NORMAL (SERAPH
+then sits via the crew hint below). Write the resulting `tier:` back to state.md.
 Then read the seat off it:
   | tier     | DIFF_REVIEW | agent          |
   | trivial  | none        | NO DIFF REVIEW |
@@ -59,7 +61,8 @@ the one exception: they all read the same finished diff and each writes only its
    CREW — who joins AGENT SMITH on this diff. Scope = the union of plan.md "Files touched",
    audit.md "Files changed", and repair.md "Outside the plan's files" (when it exists). From the
    repo root run `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --hint <lenses> <scope files>`,
-   the lenses taken from plan.md's `**Crew hint:**` line (drop `--hint` when it says `none`): one line per
+   the lenses taken from plan.md's `**Crew hint:**` line, plus `security` when state.md has
+   `sensitive: yes` (drop `--hint` when that leaves none): one line per
    summoned lens, `<lens> <PERSONA> <agent> <model/effort> <reason>`, or `none` (Smith reviews alone). Routing is
    pattern matching in the script, never a model call. Record `crew: <PERSONA + PERSONA | none>`
    in the state.md STATE block.

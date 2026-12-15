@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Pipe, Seat } from '../../types/band'
-import { act, agentFile, band, C, costLine, effortOf, parseState, persona, verdict } from './band'
+import { act, agentFile, band, billedTokens, C, costLine, effortOf, parseState, persona, verdict } from './band'
 import { frame, portraitFor, SIZE } from './portraits'
 
 const seatsA = atom({ plugin: 'anderson', key: 'seats' } as const, {})
@@ -117,13 +117,14 @@ export const register: Register = on => {
           const now = await $.clock.now()
           const u = e.usage
           const tokens = u ? u.input_tokens + u.output_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) : undefined
+          const billed = u ? billedTokens(u) : undefined
           const v = verdict(e.answer, e.reason === 'answer')
-          await update($, seatsA, s => (s[id] ? { ...s, [id]: { ...s[id], doneAt: now, tokens, ...v } } : s))
+          await update($, seatsA, s => (s[id] ? { ...s, [id]: { ...s[id], doneAt: now, tokens, billed, ...v } } : s))
           // Ledger: only while the task's scratch dir lives (approve-diff removes it; a write would recreate it).
           const task = await read($, taskA)
           const dir = task && `${await $.session.root()}/feature-research/${task}`
           if (dir && (await $.fs.exists(`${dir}/state.md`))) {
-            const line = costLine({ ...seats[id], tokens }, now)
+            const line = costLine({ ...seats[id], tokens, billed }, now)
             ledger = ledger.then(async () => {
               const old = await $.fs.read(`${dir}/cost.jsonl`).catch(() => '')
               await $.fs.write(`${dir}/cost.jsonl`, old + line)

@@ -62,6 +62,8 @@ class TestTierRuleDrift(unittest.TestCase):
                 self.assertNotIn(old, t, f"{name}.md still states {old}")
             self.assertRegex(t, r"only (ever )?escalat|can only escalate", f"{name}.md dropped 'only escalates'")
             self.assertIn("externally reachable entry point", t, f"{name}.md lacks the entry-point clause")
+            self.assertIn("Risk ≥ 5", t, f"{name}.md lacks the sensitive clause's Risk split")
+            self.assertIn("sensitive: yes", t, f"{name}.md lacks the NORMAL + SERAPH route")
 
     def test_auto_flags_needs_human_for_testability(self):
         t = self.text("auto")

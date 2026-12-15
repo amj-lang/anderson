@@ -1,7 +1,7 @@
 # anderson
 
 [![ci](https://github.com/amj-lang/anderson/actions/workflows/ci.yml/badge.svg)](https://github.com/amj-lang/anderson/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-0.78.0-blue)](https://github.com/amj-lang/anderson)
+[![version](https://img.shields.io/badge/version-0.79.0-blue)](https://github.com/amj-lang/anderson)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8A2BE2)](https://github.com/amj-lang/anderson)
 
@@ -198,8 +198,8 @@ diff gate rewrites both (with `was <old>` when it escalated), so you always see 
 approve it.
 
 **Slicing.** The planner writes `**Size:** ~<N>k tokens → <n> slice(s)` under the Scorecard
-(implement-stage estimate ÷ 250k: slicing costs a re-plan and review per slice, so only big jobs
-pay for it). With n ≥ 2 it plans slice 1 only and adds `## 🔪 Slices` (slices, depends-on, the
+(implement-stage estimate ÷ 100k: plans under 100k pass their first diff review clean 3× as often
+as larger ones, which pays for the re-plan and review each slice costs). With n ≥ 2 it plans slice 1 only and adds `## 🔪 Slices` (slices, depends-on, the
 contracts between them). Gate 1 then asks `split? (y/n)`: `y` writes
 `feature-research/<task>.slices.md` (shared branch, PR, one row per slice), posts one comment on a
 Linear parent (its description never touched) and approves slice 1; `n` is the plain Gate 1.
@@ -208,7 +208,7 @@ commit and a `## ✂ Slice <k>` section to it, the last one marks it ready. `/an
 picks up the next `todo` slice in slice mode (planner scoped to the slice, grill skips settled
 decisions). `/anderson:approve-diff` runs a ripple check against the contracts, then offers the
 next slice. `/anderson:auto` does not slice. `runlog.py --summary` buckets first-review blocking
-findings by implement tokens, so the 250k line can be checked against real runs.
+findings by the plan's Size estimate, so the 100k line can be checked against real runs.
 
 The agents are **self-contained** — the implementer/reviewer logic is inlined, so
 there is no external skill to install. Per-stage `model` + `effort` switch

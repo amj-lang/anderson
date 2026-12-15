@@ -82,7 +82,7 @@ class TestRunlog(unittest.TestCase):
         self.assertEqual(rec["scorecard"], {"risk": 5, "testability": 4, "coupling": 7})
         self.assertEqual(rec["tier_line"], "NORMAL - plan_review opus/high")
         out = self.run_log("--summary")
-        self.assertRegex(out, r"hard\s+runs\s+1 · tokens med 7k · time med 5m · rework 1/1")
+        self.assertRegex(out, r"hard\s+runs\s+1 · tokens med 7k · billed med n/a · time med 5m · rework 1/1")
         self.assertIn("runs 1 · shipped 1", out)
         self.assertIn("rework rounds avg 2.0", out)
         self.assertRegex(out, r"SERAPH\s+seated\s+1 · confirmed 2/3 raised")
@@ -102,8 +102,8 @@ class TestRunlog(unittest.TestCase):
         self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
         self.assertNotIn("cost", self.log_lines()[-1])
         out = self.run_log("--summary")
-        self.assertRegex(out, r"normal\s+runs\s+1 · tokens med n/a · time med n/a · rework 0/1")
-        self.assertRegex(out, r"hard\s+runs\s+1 · tokens med n/a · time med n/a · rework 1/1")
+        self.assertRegex(out, r"normal\s+runs\s+1 · tokens med n/a · billed med n/a · time med n/a · rework 0/1")
+        self.assertRegex(out, r"hard\s+runs\s+1 · tokens med n/a · billed med n/a · time med n/a · rework 1/1")
 
     def test_huge_numbers_and_stage_gaps(self):
         row = lambda st, a, b, t=1: json.dumps({"stage": st, "tokens": t, "start": a, "end": b})
@@ -130,14 +130,22 @@ class TestRunlog(unittest.TestCase):
         self.assertIn("cost", first)
         self.assertNotIn("cost", second)
 
-    def test_blocking_and_size_bucketed_by_implement_tokens(self):
+    def test_blocking_bucketed_by_plan_size(self):
         with open(os.path.join(self.task, "state.md"), "a") as f:
             f.write("- diff_blocking: 3\n- diff_blocking: 0\n")
         self.write("plan.md", PLAN + "\n**Size:** ~120k tokens → 1 slice(s)\n")
         self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
         rec = self.log_lines()[-1]
         self.assertEqual((rec["blocking"], rec["size_k"]), ([3, 0], 120))
-        self.assertRegex(self.run_log("--summary"), r"implement <100k\s+runs\s+1 · first-review blocking med 3")
+        self.assertRegex(self.run_log("--summary"), r"size 100-200k\s+runs\s+1 · first-review blocking med 3 · clean 0/1")
+
+    def test_billed_summed_when_every_seat_has_it(self):
+        self.write("cost.jsonl", "\n".join(json.dumps({"stage": st, "seat": "S", "model": "opus/high", "tokens": 9000,
+                                                         "billed": b, "start": 0, "end": 1}) for st, b in (("plan", 700), ("implement", 300))) + "\n")
+        self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
+        rec = self.log_lines()[-1]
+        self.assertEqual((rec["billed"], rec["cost"]["plan"]["billed"]), (1000, 700))
+        self.assertRegex(self.run_log("--summary"), r"billed med 1k")
 
     def test_summary_with_no_log(self):
         self.assertIn("no runs logged yet", self.run_log("--summary"))

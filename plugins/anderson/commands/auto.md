@@ -246,11 +246,15 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
       the INITIAL tier (first match wins, top-down):
         - CRITICAL — Risk ≥ 9.
         - HARD     — Risk ≥ 7 OR Coupling ≥ 8 OR Confidence ≤ 3 OR Testability ≥ 7 (needs a
-                     human/manual tester — step 8c flags it `needs-human`), OR the change alters an
-                     auth/permission check, secret/crypto handling, locking/concurrency, or builds a
-                     shell command / filesystem path from external input, OR adds/changes an
+                     human/manual tester — step 8c flags it `needs-human`), OR (Risk ≥ 5 AND the
+                     SENSITIVE CLAUSE hits): the change alters an auth/permission check,
+                     secret/crypto handling, locking/concurrency, or builds a shell command /
+                     filesystem path from external input, OR adds/changes an
                      externally reachable entry point (HTTP route, server action, RPC/GraphQL
                      resolver, webhook, CLI/IPC handler) or the input validation in front of one.
+        - NORMAL + SERAPH — the SENSITIVE CLAUSE hits with Risk < 5: tier normal, write
+                     `sensitive: yes` to state.md (sticky). Every crew.py call of this run then
+                     adds `security` to `--hint`, so SERAPH sits at both gates. Never TRIVIAL.
         - TRIVIAL  — Risk ≤ 2 AND Coupling ≤ 3 AND Confidence ≥ 8.
         - NORMAL   — anything else (default).
       Record `tier: <trivial|normal|hard|critical>` in state.md. This tier is PROVISIONAL — step 7d
@@ -268,7 +272,7 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
 
    c. PLAN CREW: run
       `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --plan feature-research/<task-id>/plan.md --hint <plan.md Crew hint lenses> <plan.md "Files touched">`
-      (drop `--hint` when the hint says `none`). Only SERAPH and NIOBE sit at the plan gate; THE
+      (plus `security` when state.md has `sensitive: yes`; drop `--hint` when that leaves none). Only SERAPH and NIOBE sit at the plan gate; THE
       MEROVINGIAN needs a diff; at TRIVIAL only the hint seats a lens. Record `plan_crew: <PERSONA + … | none>` in the state.md STATE block.
 
    d. Unless the plan crew is `none`, invoke one subagent per crew line IN ONE MESSAGE (safe in
@@ -527,7 +531,7 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
                                   less (a missed step)?"
       CREW on top of the panel (or ahead of SMITH below HARD): run
       `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --hint <plan.md Crew hint lenses> <files-changed from 7d>`
-      (drop `--hint` when the hint says `none`) and add one
+      (plus `security` when state.md has `sensitive: yes`; drop `--hint` when that leaves none) and add one
       panelist per output line (`<lens> <PERSONA> <agent> <model/effort> <reason>`; the lens
       definitions live in the reviewer agent), invoking the agent that line names. When the crew includes `security`, the
       `regressions+security` lens narrows to `regressions` (SERAPH owns security). Record
