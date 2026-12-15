@@ -12,7 +12,8 @@ ANDERSON — gated build loop: plan → grill → plan-review 🛑 → implement
 
   /anderson:start <slug> <goal>                        begin gated task; halts at Gate 1 (plan)
   /anderson:approve-plan <slug>                        pass Gate 1 → implement + diff-review; halts at Gate 2
-  /anderson:rework <slug>                              loop implementer on blocking findings → re-review
+  /anderson:rework <slug>                              fix blocking findings, checks sized by class:
+                                                       edit (direct, no review) · local (verify the delta) · deep (full)
   /anderson:approve-diff <slug>                        pass Gate 2 → commit, push, PR (guarded)
   /anderson:auto <id> <title> [body|@file]             no gates → draft PR (experimental)
   /anderson:status <slug>                              dashboard: stage, verdicts, next agent/model

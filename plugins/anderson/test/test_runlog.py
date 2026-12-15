@@ -22,6 +22,8 @@ diff_verdict:    ship
 - crew_tally: SERAPH 1/2 · MEROVINGIAN 0/1
 - crew_tally: SERAPH 1/1
 - plan_tally: NIOBE 1/1
+- rework_class: local
+- rework_class: deep
 """
 
 PLAN = """# demo - plan
@@ -89,6 +91,8 @@ class TestRunlog(unittest.TestCase):
         self.assertRegex(out, r"NIOBE\s+seated\s+0 · confirmed 0/0 raised")
         self.assertRegex(out, r"NIOBE\s+plan review · confirmed 1/1 raised")
         self.assertNotIn("SERAPH       plan review", out)
+        self.assertEqual(rec["rework_classes"], ["local", "deep"])
+        self.assertIn("rework class edit 0 · local 1 · deep 1", out)
 
     def test_old_lines_and_garbage_ledger_print_na(self):
         old = {"outcome": "shipped", "state": {"tier": "normal", "iteration": "1"}, "crew_tally": {}}
