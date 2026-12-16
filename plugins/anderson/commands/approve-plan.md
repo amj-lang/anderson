@@ -6,6 +6,8 @@ effort: medium
 Task slug = "$ARGUMENTS"; the task key (state dir name) is its LAST `/`-segment, so a pasted
 branch name like `user/ar-123-title` resolves to `feature-research/ar-123-title/`.
 In state.md set plan_verdict=ship, gate=none, iteration += 1.
+Below HARD (tier trivial or normal) the cap is 2 whatever state.md says: one rework round, then
+you decide (in runs.jsonl 57 of 77 first rework rounds left nothing blocking).
 If iteration > max_iterations, print `EXIT · hit max_iterations`, log the run
 (`python3 "${CLAUDE_PLUGIN_ROOT}/bin/runlog.py" feature-research/<task> --mode gated --outcome aborted:max_iterations`) and STOP.
 
@@ -48,13 +50,32 @@ the one exception: they all read the same finished diff and each writes only its
 1. Set stage=implement, then invoke the **implementer** subagent: execute plan.md; on
    a rework loop fix only "Still open". Writes audit.md. Set stage=diff_review.
 1b. TESTS RED? — the implementer gets ONE try at a failing test, then TRINITY takes it.
-   After the implementer returns, run the repo's test command. GREEN → step 2. RED → set
+   After the implementer returns, run the repo's FULL test command once, in the foreground, and
+   tee its output to `feature-research/<task>/evidence/tests.log` (the implementer ran only the
+   tests it touched; the reviewers read this log instead of re-running the suite). GREEN → step 2. RED → set
    `stage: repair`, `repair_round:` += 1 (abort to you at `repair_round > 2`, reason
    `repair-budget`), then invoke the **test-fixer** subagent (ALWAYS opus/high, never tiered), seeded with the failing test name(s), the command, its output, and the plan's
    "Files touched" list. It writes `feature-research/<task>/repair.md` and sets `repair_verdict:`.
-   Route on that verdict: `fixed` → re-run the full suite; green → step 2, still red → another
+   Route on that verdict: `fixed` → re-run the full suite (tee to `evidence/tests.log`); green → step 2, still red → another
    repair round. `flake` → note it and go to step 2. `replan` or `needs-human` → print the
    fixer's report and STOP for you (the approach, not the code, is the problem).
+1c. SLICES REVIEW ONCE, AT THE END — only when state.md has `slice: <k>/<n>`.
+   k < n (more slices follow) → no diff review now: set `diff_verdict: deferred`, `crew: none`,
+   `gate: human`, print the SLICE card below and STOP. The plan review per slice stays; the diff
+   review, its rework and Gate 2's review run once, on the whole stack, in the last slice.
+   ```
+   🔴 GATE 2 · SLICE <k>/<n> · AWAITING YOU
+     criteria <filled>/<N> with evidence · tests green · diff review deferred to slice <n>
+     → /anderson:approve-diff <task> to commit this slice and go on, or tell me what to change.
+   ```
+   k = n (the last slice) → STACK REVIEW: step 2 runs on every slice at once. Base = the slices
+   file's `base:` (missing → `git merge-base HEAD <default branch>`). Diff = `git diff <base>`
+   plus untracked files; the re-tier measures that diff. Scope = this run's scope plus every
+   `Files changed:` line in `feature-research/<parent>.slices.d/*.md`. Tell the crew and AGENT
+   SMITH: "STACK REVIEW of <n> slices: review `git diff <base>`, reading the slices commit by
+   commit (`git log --reverse <base>..`). Criteria = plan.md's table plus each
+   `feature-research/<parent>.slices.d/<k>.md` table (earlier slices, evidence filled); a finding
+   in an earlier slice's file is in scope." A rework round after it may edit those files too.
 2. RE-TIER on the diff (above), then branch on the tier. TRIVIAL → skip to step 3: set
    `diff_verdict: unreviewed` and `crew: none` in state.md, `gate: human`, and print the trivial
    Gate 2 card. Any other tier → the crew and AGENT SMITH:

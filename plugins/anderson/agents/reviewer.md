@@ -47,9 +47,12 @@ evidence must PROVE the criterion, not gesture at it.
   ITS row's criterion breaks, not just that the suite is green.
 - Load-bearing assumptions: check `## ✅ Decisions` — any **LB** row still Confirmed = ✗ is a
   `fix_first` (the maker guessed the target and no human ratified it; the gate should have blocked).
-- `test` → RUN it, then read the assertion: it must encode the criterion and fail without this
-  diff. A test that passes on the old code, asserts mere truthiness, or mirrors a mock is a
-  worthless test = blocking.
+- `test` → read the assertion: it must encode the criterion and fail without this diff. A test
+  that passes on the old code, asserts mere truthiness, or mirrors a mock is a worthless test =
+  blocking. Do NOT re-run the suite: `feature-research/<task>/evidence/tests.log` is the
+  pipeline's full run on this diff; check the test is listed there as passed. Run tests yourself
+  only when that log is missing or older than a changed file (`ls -t`), and then once, or to run
+  a targeted test you wrote to prove a suspected bug.
 - `visual` → OPEN every image pair the cell lists (`design/` + `evidence/` — Read renders PNGs),
   one per outcome-state (success, error, empty, loading, disabled, breakpoints). A criterion that
   names a state with no screenshot for it is unproven = blocking. Compare each: exact text
@@ -59,7 +62,9 @@ evidence must PROVE the criterion, not gesture at it.
   output against the fixture and fails on drift (not a tautology, not asserting the fixture against
   itself). In a multi-repo diff, verify BOTH sides of the seam pin the same fixture — a fixture
   changed in one repo but not the other is a blocking finding.
-- `e2e` → run the script in `feature-research/<task>/e2e/` (ephemeral, gate-time only).
+- `e2e` → read its `feature-research/<task>/evidence/<name>.e2e.log` and the script in
+  `e2e/` (ephemeral, gate-time only). Re-run the script only when the log is missing or older
+  than a changed file.
 - `manual` → confirm the audit's steps actually verify the criterion; spot-check what's
   checkable from the diff.
 Report `criteria: <proven>/<total>` in `## 📊 Scope + risk addressed?`; list each failed
