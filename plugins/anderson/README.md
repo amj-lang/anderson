@@ -1,7 +1,7 @@
 # anderson
 
 [![ci](https://github.com/amj-lang/anderson/actions/workflows/ci.yml/badge.svg)](https://github.com/amj-lang/anderson/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-0.81.0-blue)](https://github.com/amj-lang/anderson)
+[![version](https://img.shields.io/badge/version-0.82.0-blue)](https://github.com/amj-lang/anderson)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8A2BE2)](https://github.com/amj-lang/anderson)
 
@@ -188,7 +188,7 @@ medium [ YOU ]   high* (edits)            medium        high* (read-only)
 
 \* The review seats are not fixed: both critiques are sized by the **tier** computed from the plan's
 Scorecard (plan-review/diff-review: trivial → opus/medium and no diff review; normal → opus/high
-for both; hard → opus/high and fable/high; critical → fable/high for both — see
+for both; hard → opus/high and fable/high (opus/high when only a sensitive change at Risk 5-6 made it HARD); critical → fable/high for both — see
 [docs/tiering.md](docs/tiering.md)). A harder tier buys a stronger model, not more effort.
 
 The tier and the crew it summons are printed, never implicit: a `**Tier:** <TIER> — plan_review

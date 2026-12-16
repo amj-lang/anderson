@@ -111,6 +111,8 @@ def record(task_dir, mode, outcome, pr):
         "plan_tally": tally(text, "plan_tally"),
         "diff_votes": re.findall(r"diff_vote_\S+:.*", text),
         "blocking": [int(n) for n in re.findall(r"\bdiff_blocking:\s*(\d+)", text)],
+        # `(own <k>)`: blocking findings AGENT SMITH found that no crew lens raised (0.82.0+)
+        "blocking_own": [int(n) for n in re.findall(r"\bdiff_blocking:\s*\d+\s*\(own\s*(\d+)\)", text)],
         "rework_classes": re.findall(r"\brework_class:\s*(edit|local|deep)\b", text),
         **extra,
         "scorecard": score,
@@ -125,7 +127,20 @@ def rework_rounds(state):
     return max(int(state["iteration"]) - 1, 0) if state.get("iteration", "").isdigit() else 0
 
 
+def latest(runs):
+    """An aborted run that was resumed logs twice (aborted, then its real end): keep the later line."""
+    key = lambda r: (r.get("repo"), r["state"].get("task"), r["state"].get("slice"))
+    later = set()
+    keep = []
+    for r in reversed(runs):
+        if not (r["outcome"].startswith("aborted") and key(r) in later):
+            keep.append(r)
+        later.add(key(r))
+    return keep[::-1]
+
+
 def summary(runs):
+    runs = latest(runs)
     out = Counter(r["outcome"].split(":")[0] for r in runs)
     tiers = Counter(r["state"].get("tier", "?") for r in runs)
     seated, ok, raised = Counter(), Counter(), Counter()
@@ -167,7 +182,28 @@ def summary(runs):
                 pct = 100 * cs.count("deep") / len(cs)
                 lines.append(f"{t:<9} rework rounds {len(cs):>3} · deep {pct:.0f}%" + (" ⚠ over 25%" if pct > 25 else ""))
     lines += blocking_by_ctx(runs)
+    lines += by_reason(runs)
     return "\n".join(lines)
+
+
+def by_reason(runs):
+    """Which tier rule fired (state.md `tier_reason:`, 0.82.0+) vs time and first-review blocking,
+    plus how many blocking findings AGENT SMITH found alone (`own`) per tier."""
+    reasons = sorted({r["state"]["tier_reason"] for r in runs if r["state"].get("tier_reason")})
+    lines = []
+    for why in reasons:
+        rs = [r for r in runs if r["state"].get("tier_reason") == why]
+        dur = [r["duration_ms"] for r in rs if "duration_ms" in r]
+        first = [r["blocking"][0] for r in rs if r.get("blocking")]
+        lines.append(f"reason {why:<18} runs {len(rs):>3} · time med {f'{median(dur) / 60000:.0f}m' if dur else 'n/a'}"
+                     + (f" · first-review blocking med {median(first):g} · clean {first.count(0)}/{len(first)}" if first else ""))
+    for t in sorted({r["state"].get("tier", "?") for r in runs}):
+        rs = [r for r in runs if r["state"].get("tier", "?") == t and r.get("blocking_own")]
+        if rs:
+            own = sum(sum(r["blocking_own"]) for r in rs)
+            total = sum(sum(r["blocking"]) for r in rs)
+            lines.append(f"{t:<9} smith own {own}/{total} blocking ({len(rs)} runs)")
+    return lines
 
 
 def blocking_by_ctx(runs):
@@ -206,8 +242,11 @@ if __name__ == "__main__":
     rec = record(a.task_dir, a.mode, a.outcome, a.pr)
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    try:  # folded into the log: a re-run of the same slug starts a fresh ledger
-        os.remove(os.path.join(a.task_dir, "cost.jsonl"))
-    except OSError:
-        pass
+    # Folded into the log: a re-run of the same slug starts a fresh ledger. An aborted run keeps it,
+    # so a resumed run's final line carries the whole cost (--summary drops the superseded aborted line).
+    if not a.outcome.startswith("aborted"):
+        try:
+            os.remove(os.path.join(a.task_dir, "cost.jsonl"))
+        except OSError:
+            pass
     print(f"run logged → {LOG}")

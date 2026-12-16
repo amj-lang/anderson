@@ -23,8 +23,11 @@ filesystem path from external input, or adds/changes an externally reachable ent
 (HTTP route, server action, RPC/GraphQL resolver, webhook, CLI/IPC handler) or the input
 validation in front of one → at least HARD at Risk ≥ 5 (the plan's Reviewer column, else Planner);
 with Risk < 5 it sets `sensitive: yes` in state.md and lifts TRIVIAL to NORMAL (SERAPH
-then sits via the crew hint below). Write the resulting `tier:` back to state.md.
-Then read the seat off it:
+then sits via the crew hint below). Write the resulting `tier:` back to state.md; when the
+re-tier raised it, overwrite `tier_reason:` with what did: `reviewer:<rule>` (the Reviewer
+column, rule names as in `/anderson:start` TIER), `diff-size` or `diff-sensitive`.
+Then read the seat off it (LEAN HARD: `tier_reason: sensitive+risk≥5` keeps the HARD crew but
+AGENT SMITH runs on `reviewer`, opus/high, as `/anderson:start` says):
   | tier     | DIFF_REVIEW | agent          |
   | trivial  | none        | NO DIFF REVIEW |
   | normal   | opus/high   | reviewer       |
@@ -95,7 +98,7 @@ the one exception: they all read the same finished diff and each writes only its
    audit.md or any other review. Write ONLY `feature-research/<task>/review-<lens>-r<iteration>.md`;
    do not touch plan.md or state.md." Wait for every seat.
    Then invoke the **reviewer** subagent as AGENT SMITH (**reviewer-fable** at HARD and
-   CRITICAL) → reads the lens reviews, appends diff review under `## 🔭 Review`
+   CRITICAL, except LEAN HARD) → reads the lens reviews, appends diff review under `## 🔭 Review`
    in plan.md; sets diff_verdict.
 3. Print the GATE 2 TL;DR card and STOP. Fill EVERY value for real (slug, verdict, criteria
    counts from the diff review's `criteria:` line — copy-pasteable, no literal `<task>`); when

@@ -38,7 +38,10 @@ adds/changes an externally reachable entry point (HTTP route, server action, RPC
 resolver, webhook, CLI/IPC handler) or the input validation in front of one.
 `sensitive: yes` is sticky: every crew.py call of this task adds `security` to `--hint`, so SERAPH
 sits at both reviews.
-Record `tier: <trivial|normal|hard|critical>` in state.md. PROVISIONAL — `/anderson:approve-plan`
+Record `tier: <trivial|normal|hard|critical>` in state.md, and `tier_reason:` = the rule that
+matched, one of `risk≥9` · `risk≥7` · `coupling≥8` · `confidence≤3` · `testability≥7` ·
+`sensitive+risk≥5` · `sensitive` (NORMAL + SERAPH) · `trivial` · `default` (first that holds,
+in this order). runs.jsonl carries it, so the next tier change rests on which rule fired. PROVISIONAL — `/anderson:approve-plan`
 re-tiers against the plan-reviewer's scores and the actual diff and takes the MAX
 (tier only ever escalates, never drops).
 
@@ -50,6 +53,10 @@ more effort on the same one.
   | normal   | opus/high    | plan-reviewer        | opus/high   | reviewer       |
   | hard     | opus/high    | plan-reviewer        | fable/high  | reviewer-fable |
   | critical | fable/high   | plan-reviewer-fable  | fable/high  | reviewer-fable |
+LEAN HARD: while `tier_reason` is exactly `sensitive+risk≥5` (HARD only because a sensitive
+change scored Risk 5 or 6), the diff review keeps the HARD crew but AGENT SMITH runs on
+`reviewer` (opus/high), not `reviewer-fable`: the crew confirmed 161 of 168 HARD blocking
+findings since Fable took the seat. Any other reason, or a later escalation, gets fable.
 Model and effort live in agent frontmatter (the band reads them), so the tier picks the agent;
 the twins carry the same instructions (kept identical by test/test_agent_variants.py).
 TRIVIAL is the short path: plan → grill → plan review → implement, then Gate 2 with you as

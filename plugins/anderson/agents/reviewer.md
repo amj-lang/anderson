@@ -148,7 +148,8 @@ ship | fix_first
 ```
 
 Record the verdict into state.md (`diff_verdict: ship | fix_first`), append
-`- diff_blocking: <n>` (blocking findings this round, 0 on ship) under `## Done so far`, and copy any
+`- diff_blocking: <n> (own <k>)` (blocking findings this round, 0 on ship; own = those no crew
+lens raised, so the run log can tell your catches from the crew's) under `## Done so far`, and copy any
 blocking items into "Still open", each ending ` · fix: edit|local|deep` (the rework round's size,
 `/anderson:rework`): `edit` = prose only (docs, comments, strings shown to people), the fix
 written out in the finding so it can be applied as stated; `local` = a behavior fix inside the

@@ -42,7 +42,8 @@ ANDERSON — gated build loop: plan → grill → plan-review 🛑 → implement
             real diff (escalates only). Sizes the reviews:
               trivial   plan-review opus/medium · no crew · no diff review (you read the diff)
               normal    plan-review opus/high   · diff-review opus/high
-              hard      plan-review opus/high   · diff-review fable/high (auto: panel + fable arbiter)
+              hard      plan-review opus/high   · diff-review fable/high (auto: panel + fable arbiter);
+                        opus/high when HARD only because sensitive at Risk 5-6 (LEAN HARD)
               critical  plan-review fable/high  · diff-review fable/high
             A one-line fix you can already see does not need anderson at all: just ask for it.
             See docs/tiering.md.

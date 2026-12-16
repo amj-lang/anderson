@@ -257,7 +257,10 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
                      adds `security` to `--hint`, so SERAPH sits at both gates. Never TRIVIAL.
         - TRIVIAL  — Risk ≤ 2 AND Coupling ≤ 3 AND Confidence ≥ 8.
         - NORMAL   — anything else (default).
-      Record `tier: <trivial|normal|hard|critical>` in state.md. This tier is PROVISIONAL — step 7d
+      Record `tier: <trivial|normal|hard|critical>` in state.md, and `tier_reason:` = the rule
+      that matched (the TIER list of `/anderson:start`: `risk≥9` · `risk≥7` · `coupling≥8` ·
+      `confidence≤3` · `testability≥7` · `sensitive+risk≥5` · `sensitive` · `trivial` · `default`).
+      This tier is PROVISIONAL — step 7d
       re-tiers against actual diff size and takes the MAX (tier can only escalate, never drop).
 
 4. PLAN GATE — criteria-coverage check + the plan crew + ONE plan-reviewer (every tier). Plan
@@ -502,6 +505,8 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
             excluded; "generated" = marked `linguist-generated` in `.gitattributes` or carrying a generated / do-not-edit header; vendored and minified code counts toward the size.) → at least HARD
           · diff SMALL (≤40 lines AND ≤2 files) → does NOT lower the tier (max rule)
         Set `tier:` = max(current tier, diff-derived tier); a forbidden/dep hit pins it to CRITICAL.
+        When this raises the tier, overwrite `tier_reason:` with what raised it:
+        `reviewer:<rule>` (the Reviewer column), `diff-size` or `sensitive-paths`.
 
 
    f. SIZE THE GATE BY `tier`:
@@ -525,8 +530,9 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
                                   or unhandled case? Is every `deduced` row in the plan's 🧯 Error
                                   handling table actually handled in the diff? Is every row of
                                   plan.md `## ✅ Acceptance criteria` PROVEN by its Evidence —
-                                  run the test, open visual pairs (design/ vs evidence/), run
-                                  scratch e2e; blank or hollow evidence = fix_first?"
+                                  read the test and its result in evidence/tests.log, open visual
+                                  pairs (design/ vs evidence/), read the e2e logs; blank or hollow
+                                  evidence = fix_first?"
         · regressions+security — "What does this break elsewhere, and what does it expose (input
                                   handling, secrets, injection, auth)?"
         · plan-match           — "Does the diff match `plan.md` — nothing more (scope creep), nothing
@@ -549,7 +555,9 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
          `feature-research/<task-id>/review-<lens>-r<round>.md` (do NOT touch plan.md or state.md).
          End your final message with exactly two lines: `VERDICT: ship|fix_first` and
          `FINDINGS: <count of blocking findings>`."
-      Every panelist runs on **reviewer** (opus/high); the arbiter on **reviewer-fable** (fable/high).
+      Every panelist runs on **reviewer** (opus/high); the arbiter on **reviewer-fable** (fable/high),
+      except LEAN HARD (`tier_reason: sensitive+risk≥5`, see `/anderson:start`): the arbiter runs on
+      **reviewer** (opus/high).
       Collect each panelist's `VERDICT` + `FINDINGS` from its reply; record one
       `- diff_vote_<lens>: <verdict> (<findings>)` line under `## Done so far`.
 

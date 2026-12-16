@@ -23,6 +23,10 @@ The sensitive clause: the change *alters* an auth/permission check, secret/crypt
 
 Why the Risk split: the 0.76 replay showed the sensitive and entry-point clauses, not the Scorecard thresholds, decide most HARDs. A low-risk change to a route still needs a security read, not a fable/high verdict, so it gets SERAPH (opus/high) at both reviews and a NORMAL AGENT SMITH. It never drops to TRIVIAL.
 
+**`tier_reason`** (0.82.0): state.md records the rule that matched (`risk≥9`, `risk≥7`, `coupling≥8`, `confidence≤3`, `testability≥7`, `sensitive+risk≥5`, `sensitive`, `trivial`, `default`), and a re-tier that raises the tier overwrites it (`reviewer:<rule>`, `diff-size`, `diff-sensitive`, auto's `sensitive-paths`). `runlog.py --summary` prints time and first-review blocking per reason, and AGENT SMITH's own catches (`diff_blocking: <n> (own <k>)`) per tier. The next tier change reads these, not guesses.
+
+**LEAN HARD** (0.82.0): HARD with `tier_reason: sensitive+risk≥5` keeps the HARD crew, but AGENT SMITH (auto: the arbiter) runs on `reviewer` (opus/high) instead of `reviewer-fable`. Why: since Fable took the seat, the HARD crew confirmed 161 findings against 168 blocking, so the Fable seat added little; on the Risk-5 sensitive runs the crew confirmed 8 of 8 findings it raised. Moving those runs to NORMAL was rejected (it would drop NIOBE and THE MEROVINGIAN, who found 7 of those 8). Revisit with the `smith own` line.
+
 Re-tier triggers at the diff gate: the tier rule applied to the Scorecard's Reviewer column
 (a plan the reviewer scored out of TRIVIAL gets a diff review), and `≥400` changed lines OR `≥15 files`, excluding tests, lockfiles and generated files → at least HARD. "Generated" = marked `linguist-generated` in `.gitattributes` or carrying a generated / do-not-edit header; vendored and minified code counts toward the size.
 
