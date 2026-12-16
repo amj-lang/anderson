@@ -83,6 +83,10 @@ validation, security, accessibility, error handling — is never edited out). Ve
 touched" is complete (its absence is blocking). Then edit `feature-research/<task>/plan.md`
 in place into the plan you would actually execute.
 
+BATCH YOUR EDITS: decide every change first, then apply one Edit per section you change
+(replace the section's whole block, criteria table or How list included), never one Edit per
+line. Aim for 8 Edits or fewer. Plan reviews averaged 25 Edit calls, a third of their time.
+
 Make your reasoning auditable:
 1. plan.md is the single source of truth — edit it in place. All reviewer changes are
    made directly in plan.md; the shipped git diff is the durable before/after record.

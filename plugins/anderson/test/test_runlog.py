@@ -128,12 +128,31 @@ class TestRunlog(unittest.TestCase):
         self.assertNotIn("cost", self.log_lines()[-1])
 
     def test_record_consumes_the_ledger(self):
-        self.run_log(self.task, "--mode", "gated", "--outcome", "aborted:x")
+        self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
         self.assertFalse(os.path.exists(os.path.join(self.task, "cost.jsonl")))
         self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
         first, second = self.log_lines()
         self.assertIn("cost", first)
         self.assertNotIn("cost", second)
+
+    def test_aborted_then_resumed_counts_once_with_full_cost(self):
+        self.run_log(self.task, "--mode", "gated", "--outcome", "aborted:max_iterations")
+        self.assertTrue(os.path.exists(os.path.join(self.task, "cost.jsonl")))
+        self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
+        self.assertEqual(self.log_lines()[-1]["tokens"], 7000)
+        out = self.run_log("--summary")
+        self.assertIn("runs 1 · shipped 1", out)
+
+    def test_tier_reason_and_smith_own(self):
+        with open(os.path.join(self.task, "state.md")) as f:
+            text = f.read().replace("tier:            hard", "tier:            hard\ntier_reason:     sensitive+risk≥5")
+        self.write("state.md", text + "- diff_blocking: 3 (own 1)\n- diff_blocking: 0 (own 0)\n")
+        self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
+        rec = self.log_lines()[-1]
+        self.assertEqual((rec["blocking"], rec["blocking_own"]), ([3, 0], [1, 0]))
+        out = self.run_log("--summary")
+        self.assertRegex(out, r"reason sensitive\+risk≥5\s+runs\s+1 · time med 5m · first-review blocking med 3 · clean 0/1")
+        self.assertIn("hard      smith own 1/3 blocking (1 runs)", out)
 
     def test_blocking_bucketed_by_plan_size(self):
         with open(os.path.join(self.task, "state.md"), "a") as f:
