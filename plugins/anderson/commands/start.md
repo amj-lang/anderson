@@ -308,6 +308,7 @@ already routed the tier).
       # <task> slices
       parent: <source_url | none>
       branch: <state.md branch:, else anderson/<task>>
+      base: <`git rev-parse HEAD` now: the last slice's STACK REVIEW diffs against it>
       pr: none
       | # | Slice | Criteria | Depends on | Status |
       |---|-------|----------|------------|--------|

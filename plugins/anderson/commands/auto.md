@@ -440,8 +440,10 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
    c. CI / suite veto. CI is a VETO, not a vote — a red build or suite fails the gate regardless
       of reviewer votes. The one gate the model cannot talk its way past.
 
-      i. Baseline-comparison run (ALWAYS): run the full suite in-tree `<test_cmd>`; capture exit
-         code and output. Baseline was GREEN at step 2, so any failure here is new. Before
+      i. Baseline-comparison run (ALWAYS): run the full suite in-tree `<test_cmd>` in the
+         foreground; capture exit code and tee the output to
+         `feature-research/<task-id>/evidence/tests.log` (the reviewers read it instead of
+         re-running the suite). Baseline was GREEN at step 2, so any failure here is new. Before
          trusting a red, re-run a single suspected-flaky failing test once — a test that then
          passes is a flake, not a regression; note it, do not count it.
 
@@ -606,6 +608,10 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
              (`stage: aborted`, reason `no-convergence`, list the recurring findings), print, STOP.
            Otherwise (findings shrinking normally): continue to iv.
       iv. Budget: if `rework_round > max_iterations` → abort (`stage: aborted`, reason `budget`).
+          Below HARD, one rework round only: `rework_round > 1` with blocking findings still open →
+          no second round. Go to SHIP (step 8): set the `needs-human` label flag and list each open
+          finding in the PR body under `## 🔴 Open findings (rework budget)`. The draft PR's reader
+          is the gate (57 of 77 first rework rounds in runs.jsonl left nothing blocking).
       v. Otherwise: update `open_findings:`, pick the REWORK CLASS per `commands/rework.md`
          (snapshot `rework_base:`, class from the `fix:` tags, measure the delta, only escalates;
          a ` · recurs` finding is `deep`; DEEP CAP: below HARD `deep` runs as `local`) and append

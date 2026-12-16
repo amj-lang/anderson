@@ -16,6 +16,8 @@ step. NEVER force-push; never touch an existing branch destructively.
      count, and `## ⚙️ Setup & test` (test command, manual steps, config/env vars).
    - Commit subject (≤72 chars): `<goal>  (review: ship · <N> blocking resolved)`; at tier
      TRIVIAL no diff review ran (`diff_verdict: unreviewed`), so `<goal>  (trivial · you reviewed the diff)`.
+     A slice whose review waits for the last slice (`diff_verdict: deferred`):
+     `<goal>  (slice <k>/<n> · reviewed with slice <n>)`.
    - PR body (markdown) — the whole plan MINUS the how: 🛠 How and ✅ Decisions are DELIBERATELY
      excluded (the diff IS the how — don't double it up). An EMPTY section is OMITTED, never
      printed as "none" filler. Normal (open) sections first, the three reference collapses last.
@@ -121,7 +123,10 @@ step. NEVER force-push; never touch an existing branch destructively.
      ```
      `y`/`edit` → rewrite the contract line (append `✎ slice <k>`) and the affected slices'
      Criteria in the slices file. `n` → leave the file, note it under the PR's open questions.
-   Then set this slice's Status to `shipped`.
+   Then set this slice's Status to `shipped`. When `diff_verdict: deferred`, also write
+   `feature-research/<parent>.slices.d/<k>.md` (the last slice's STACK REVIEW reads it, since
+   this scratch dir is deleted at step 6): a `Files changed:` line from audit.md, then plan.md's
+   `## ✅ Acceptance criteria` table with its Evidence column.
 
 6. Log the run, THEN remove disposable scratch (the log reads state.md, so order matters):
    `python3 "${CLAUDE_PLUGIN_ROOT}/bin/runlog.py" "feature-research/<key>" --mode gated --outcome shipped --pr <PR url, or none>`
@@ -136,7 +141,7 @@ step. NEVER force-push; never touch an existing branch destructively.
    fallback): `✓ [anderson · DONE] $ARGUMENTS shipped on <branch> · <PR url | committed locally, PR body above> · scratch cleaned · loop stopped — nothing runs in the background; /anderson:start to begin again.`
 
 8. NEXT SLICE — only when step 5b ran. Next = the first `todo` row (slices run in order). None
-   left → delete the slices file, comment on the Linear parent (when one) `all <n> slices
+   left → delete the slices file and its `.slices.d/` dir, comment on the Linear parent (when one) `all <n> slices
    shipped, PR ready: <pr>`, print `slices · all <n> shipped ✓ · PR ready`, stop.
    Else check this session's size: `cat ~/.claude/fleet/${CLAUDE_SESSION_ID}.status.json`
    (written by the statusline; `ctx_tokens`). Under 250k →

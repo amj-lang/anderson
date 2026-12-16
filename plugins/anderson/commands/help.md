@@ -49,7 +49,8 @@ ANDERSON — gated build loop: plan → grill → plan-review 🛑 → implement
 
   slices:   planner sizes the job (~tokens / 100k). 2+ slices → Gate 1 offers a split: slices
             stack on one branch, one draft PR (ready when the last ships), contracts between
-            slices, slice 1 runs now. Each later slice re-grills only new questions; after each
+            slices, slice 1 runs now. Plan review per slice; one diff review of the whole stack
+            in the last slice. Each later slice re-grills only new questions; after each
             ship a ripple check flags contract changes, then offers the next slice (fresh session
             once ctx > 250k).
   slug:     a pasted branch name works (user/ar-123-title): dir = last segment, ship branch = the slug.

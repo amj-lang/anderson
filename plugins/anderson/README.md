@@ -1,7 +1,7 @@
 # anderson
 
 [![ci](https://github.com/amj-lang/anderson/actions/workflows/ci.yml/badge.svg)](https://github.com/amj-lang/anderson/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-0.80.1-blue)](https://github.com/amj-lang/anderson)
+[![version](https://img.shields.io/badge/version-0.81.0-blue)](https://github.com/amj-lang/anderson)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8A2BE2)](https://github.com/amj-lang/anderson)
 
@@ -204,7 +204,9 @@ contracts between them). Gate 1 then asks `split? (y/n)`: `y` writes
 `feature-research/<task>.slices.md` (shared branch, PR, one row per slice), posts one comment on a
 Linear parent (its description never touched) and approves slice 1; `n` is the plain Gate 1.
 Slices run in order and stack on ONE branch: slice 1 opens a draft PR, each later slice adds a
-commit and a `## ✂ Slice <k>` section to it, the last one marks it ready. `/anderson:start <branch>`
+commit and a `## ✂ Slice <k>` section to it, the last one marks it ready. Each slice gets its
+own plan review; the diff review runs once, in the last slice, over the whole stack (`git diff
+<base>`, commit by commit). `/anderson:start <branch>`
 picks up the next `todo` slice in slice mode (planner scoped to the slice, grill skips settled
 decisions). `/anderson:approve-diff` runs a ripple check against the contracts, then offers the
 next slice. `/anderson:auto` does not slice. `runlog.py --summary` buckets first-review blocking
