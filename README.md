@@ -1,7 +1,7 @@
 # ⌐■-■ **anderson** ⌐■-■
 
 [![ci](https://github.com/amj-lang/anderson/actions/workflows/ci.yml/badge.svg)](https://github.com/amj-lang/anderson/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-0.82.0-blue)](https://github.com/amj-lang/anderson/releases)
+[![version](https://img.shields.io/badge/version-0.83.0-blue)](https://github.com/amj-lang/anderson/releases)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8A2BE2)](https://github.com/amj-lang/anderson)
 [![unique clones](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/amj-lang/anderson/main/metrics/badge.json)](metrics/traffic.json)
@@ -19,6 +19,7 @@ You describe the task. A crew of agents, sized to how hard the task is, plans it
 - **You only step in where it matters.** Two gates: the plan and the final diff. You judge intent and results; the agents do the typing.
 - **Several tasks at once.** Each task keeps its own state on disk, so you can run many in parallel. `fleet` shows all of them on one screen, tells you which one needs you, and takes you there.
 - **You see the crew work.** Just above your prompt, one box per running agent: who it is, its model, what it is doing right now, and its verdict when done. A stuck agent turns yellow; at a gate the band names the command to type next.
+- **It measures itself.** `/anderson:eval` shows cost, rework and the bugs that escaped after the merge, and can A/B test a lighter flow on your real tasks.
 - **Every decision is written down.** The plan, the evidence for each acceptance criterion and both reviews live in one folder per task.
 
 ## Philosophy
@@ -37,15 +38,6 @@ The job is changing. You will read less code and judge more intent: check the pl
 ```
 
 Try `/anderson:demo` first: it walks the whole pipeline, every screen and both gates, without spending a token.
-
-Two optional companions make the agents sharper. Without them, the agents fall back to plain text search:
-
-```
-/plugin install typescript-lsp@claude-plugins-official   # then: npm i -g typescript-language-server typescript
-/plugin install context7@claude-plugins-official         # up-to-date library docs for the agents
-```
-
-LSP lets the agents trace exactly what a change touches. For other languages, install the matching `*-lsp` plugin (`pyright-lsp`, `gopls-lsp`, ...).
 
 For the session monitor, run `/anderson:fleet` once, then type `fleet` in any terminal tab.
 
@@ -75,9 +67,9 @@ In plain words:
 
 1. **Plan.** THE ARCHITECT reads the ticket, the design and the code, and writes `plan.md`.
 2. **Grill.** You answer the plan's open questions, graded 🔴 architecture · 🟡 behavior · 🟢 preference. No 🔴? No conversation: it prints its defaults and you can override them at Gate 1.
-3. **Plan review.** THE ORACLE, a second and usually stronger read, rewrites the weak parts of the plan. It can send it back to the grill. **Gate 1:** you approve the plan.
+3. **Plan review.** THE ORACLE, a second and usually stronger read, rewrites the weak parts of the plan. It can send it back to the grill. **Gate 1:** you approve the plan, and the build starts in a fresh session by itself.
 4. **Implement.** NEO writes the code and records the evidence for every acceptance criterion. If the tests go red, TRINITY finds the root cause instead of looping NEO (and may never weaken a test to get green).
-5. **Diff review.** AGENT SMITH, who didn't write the code, reviews it against the plan. `fix_first` sends it back to NEO, up to `max_iterations`. **Gate 2:** you approve the code. A trivial task skips SMITH: Gate 2 hands you the diff directly.
+5. **Diff review.** AGENT SMITH, who didn't write the code, reviews it against the plan. `fix_first` sends it back to NEO once on its own; after that, you decide. **Gate 2:** you approve the code. A trivial task skips SMITH: Gate 2 hands you the diff directly.
 6. **Ship.** A branch, a commit and a pull request. Never a force-push.
 
 **The crew.** Specialist reviewers join when the change calls for them, picked by what the plan or diff touches (`bin/crew.py`), not by a model's mood: SERAPH for security (auth, APIs, input, secrets, dependencies), NIOBE for performance (queries, loops over I/O, React effects), THE MEROVINGIAN for dead code a diff leaves behind. They review independently; THE ORACLE and AGENT SMITH rule on their findings.
@@ -185,7 +177,7 @@ Commands are namespaced `/anderson:<command>`. The first word is the task's slug
 
 - Claude Code with plugin support.
 - For ship: `git`, a remote, and an authenticated [`gh`](https://cli.github.com). Degrades gracefully without them.
-- Optional, used when present: the LSP and context7 plugins above; `npm audit`, `gitleaks` and `semgrep` for SERAPH; `knip` for THE MEROVINGIAN.
+- Optional, used when present: `npm audit`, `gitleaks` and `semgrep` for SERAPH; `knip` for THE MEROVINGIAN.
 
 ## Credits
 

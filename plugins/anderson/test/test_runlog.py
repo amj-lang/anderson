@@ -171,6 +171,25 @@ class TestRunlog(unittest.TestCase):
         self.assertEqual((rec["billed"], rec["cost"]["plan"]["billed"]), (1000, 700))
         self.assertRegex(self.run_log("--summary"), r"billed med 1k")
 
+    def test_main_session_is_logged_apart_and_the_run_carries_version_and_kind(self):
+        self.write("plan.md", PLAN.replace("**Tier:**", "**Kind:** fix\n**Tier:**"))
+        self.write("cost.jsonl", LEDGER + "\n".join(json.dumps({"stage": "orchestrator", "seat": "MAIN", "tokens": t, "billed": b, "start": 9, "end": 9})
+                                                   for t, b in ((500, 50), (700, 70))) + "\n")
+        self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
+        rec = self.log_lines()[-1]
+        self.assertEqual(rec["orchestrator"], {"tokens": 1200, "billed": 120})
+        self.assertNotIn("orchestrator", rec["cost"])
+        self.assertEqual((rec["tokens"], rec["duration_ms"]), (7000, 300000))  # still seats only: old lines compare
+        self.assertEqual(rec["kind"], "fix")
+        self.assertRegex(rec["version"], r"^\d+\.\d+\.\d+$")
+
+    def test_proof_rounds_show_only_when_there_are_some(self):
+        self.assertNotIn("proof", self.run_log(self.task, "--mode", "gated", "--outcome", "shipped") + self.run_log("--summary"))
+        with open(os.path.join(self.task, "state.md"), "a") as f:
+            f.write("- rework_class: proof\n")
+        self.run_log(self.task, "--mode", "gated", "--outcome", "shipped")
+        self.assertIn("proof 1", self.run_log("--summary"))
+
     def test_summary_with_no_log(self):
         self.assertIn("no runs logged yet", self.run_log("--summary"))
 

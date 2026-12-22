@@ -4,11 +4,11 @@ argument-hint: <task-slug>
 effort: medium
 ---
 Task slug = "$ARGUMENTS". Blocking findings are already in state.md "Still open", each tagged
-`fix: edit|local|deep` by the reviewer that raised it.
+`fix: edit|local|deep` by the reviewer that raised it (`fix: proof` too in a `flow: lean` run).
 
 REWORK CLASS: a rework round costs only the checks its findings need. Pick the class BEFORE any
 edit; it only ever goes up, never down.
-- Round class = the highest tag in "Still open" (edit < local < deep). An untagged finding counts
+- Round class = the highest tag in "Still open" (edit < proof < local < deep). An untagged finding counts
   as `local`. A security finding (raised or confirmed by SERAPH) is never below `local`.
   A RECURRING finding (tagged ` · recurs`: the last review ruled it still open after a fix) makes
   the round `deep`: a fix that did not hold needs a fresh full read. A second round without one
@@ -33,6 +33,13 @@ Then, by class:
   file is code). Measure the delta. Still `edit` → move the fixed items from "Still open" to
   `## Done so far`, set `diff_verdict: ship (edit round, unreviewed)`, `gate: human`, and print
   the GATE 2 card below. No tests, no crew, no AGENT SMITH.
+- PROOF (`flow: lean` only): the code is right, its proof isn't. iteration += 1 (max_iterations applies),
+  `stage: implement`, `gate: none`.
+  Invoke the **implementer** on "Still open", told "PROOF ROUND: change tests and Evidence cells only;
+  show each new or repaired test failing with the change it proves reverted, then passing". Run the full
+  suite (tee to `evidence/tests.log`; red → TRINITY). Measure the delta: a product file changed →
+  `local`. Else set `stage: diff_review`, `diff_verdict: ship (proof round, unreviewed)`, `gate: human`, print the GATE 2 card
+  below with `rework proof · <n> proofs repaired · suite green`. No crew, no AGENT SMITH.
 - LOCAL: run `${CLAUDE_PLUGIN_ROOT}/commands/approve-plan.md` top to bottom (iteration, re-tier,
   TIER LINE, implement, TRINITY on red, then step 2) with step 2 replaced by a VERIFY ROUND, unless
   the delta measures `deep`:
@@ -49,7 +56,7 @@ Then, by class:
 In every class the implementer fixes ONLY "Still open", and a round that leaves the tests RED
 goes to TRINITY (approve-plan's step 1b), never back to the implementer.
 
-GATE 2 card for an EDIT round:
+GATE 2 card for an EDIT or PROOF round:
 ```
 🔴 GATE 2 · AWAITING YOU
   rework edit · <n> findings fixed directly · lint <clean | n/a> · no review ran

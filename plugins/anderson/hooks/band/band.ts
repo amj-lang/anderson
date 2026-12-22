@@ -52,6 +52,10 @@ type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tok
 export const billedTokens = (u: Usage) =>
   Math.round(u.input_tokens + 0.1 * (u.cache_read_input_tokens ?? 0) + 1.25 * (u.cache_creation_input_tokens ?? 0) + 5 * u.output_tokens)
 
+/** The main session's own turn, same ledger. start = end: it wraps the seats, so its time is not added to theirs. */
+export const mainLine = (u: Usage, end: number) =>
+  JSON.stringify({ stage: 'orchestrator', seat: 'MAIN', tokens: u.input_tokens + u.output_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), billed: billedTokens(u), start: end, end }) + '\n'
+
 /** One-line verdict from a finished seat's answer. */
 export function verdict(answer: string, ok: boolean): { verdict: string; bad: boolean } {
   if (!ok) return { verdict: '✗ aborted', bad: true }
@@ -81,11 +85,22 @@ export function parseState(text: string): Record<string, string> {
   return out
 }
 
+/** Clear the session, then run: `clear` is retried because the engine refuses it while a turn is still closing.
+ *  `run` always happens, exactly once: an approval is never lost to a session that can't be cleared. */
+export async function clearThen(clear: () => Promise<boolean>, run: (cleared: boolean) => Promise<unknown>, wait: () => Promise<unknown>, tries: number) {
+  let cleared = false
+  for (let i = 0; i < tries && !cleared; i++) {
+    cleared = await clear().catch(() => false)
+    if (!cleared) await wait()
+  }
+  await run(cleared)
+}
+
 /** The command the human types next at a gate, or undefined while nothing waits on them. */
 export function nextStep(p: Pipe): string | undefined {
   // No grill entry: the grill's own card in the transcript already asks.
   if (p.stage === 'plan_review') return '/anderson:approve-plan'
-  if (p.stage === 'diff_review') return /block|rework/i.test(p.diffVerdict) ? '/anderson:rework' : '/anderson:approve-diff'
+  if (p.stage === 'diff_review') return /fix_first|block|rework/i.test(p.diffVerdict) ? '/anderson:rework' : '/anderson:approve-diff'
   return undefined
 }
 

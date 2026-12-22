@@ -541,10 +541,10 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
       `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --hint <plan.md Crew hint lenses> <files-changed from 7d>`
       (plus `security` when state.md has `sensitive: yes`; drop `--hint` when that leaves none) and add one
       panelist per output line (`<lens> <PERSONA> <agent> <model/effort> <reason>`; the lens
-      definitions live in the reviewer agent), invoking the agent that line names. When the crew includes `security`, the
+      definitions live in `agents/lens.md`), invoking the agent that line names and calling the seat's work a "diff review". When the crew includes `security`, the
       `regressions+security` lens narrows to `regressions` (SERAPH owns security). Record
       `crew: <PERSONA + … | none>` in the state.md STATE block.
-      Record `reviewers: <n>` (crew included). Run panelists IN PARALLEL — emit all N **reviewer** invocations in
+      Record `reviewers: <n>` (crew included). Run panelists IN PARALLEL — emit all N invocations in
       a SINGLE message (one Agent call each). Parallel is safe here ONLY because each panelist writes
       to its OWN file and returns its verdict in its reply — no shared `plan.md` / `diff_verdict`
       writes to collide (why the plan gate stays sequential and this one does not). Frame each:
@@ -555,7 +555,7 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
          `feature-research/<task-id>/review-<lens>-r<round>.md` (do NOT touch plan.md or state.md).
          End your final message with exactly two lines: `VERDICT: ship|fix_first` and
          `FINDINGS: <count of blocking findings>`."
-      Every panelist runs on **reviewer** (opus/high); the arbiter on **reviewer-fable** (fable/high),
+      Every panelist runs on **reviewer** (opus/high), every crew seat on the agent its line names; the arbiter on **reviewer-fable** (fable/high),
       except LEAN HARD (`tier_reason: sensitive+risk≥5`, see `/anderson:start`): the arbiter runs on
       **reviewer** (opus/high).
       Collect each panelist's `VERDICT` + `FINDINGS` from its reply; record one
@@ -597,6 +597,8 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
       Set `diff_panel: <pass | killed-by-arbiter | killed-by-vote>`.
       Consolidate per-lens review files (+ arbiter's, if any) into `plan.md`'s `## 🔭 Review`
       as `### Diff review — <lens> (round <n>)` subsections — the durable PR record.
+      Every round, pass or fail, NORMAL included, append `- diff_blocking: <n>` under `## Done so far`
+      (findings standing after the gate's ruling, 0 on a pass): the run log reads it.
 
    h. On GATE FAIL — rework. CLEAN UP the round, then re-enter at the PANEL (NOT step 1):
       i. Per-round reset: set `diff_verdict`/`arbiter` back to pending (per-lens review files

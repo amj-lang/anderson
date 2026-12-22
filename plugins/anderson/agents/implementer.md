@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: "Executes an approved plan from feature-research/<task>/plan.md and writes audit.md. Use at pipeline stage `implement`."
-tools: Read, Grep, Glob, Edit, Write, Bash, LSP, mcp__plugin_context7_context7
+tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: medium
 color: green
@@ -26,12 +26,11 @@ no unused generality, no helper for a single call site. Safety is exempt —
 validation, security, accessibility, and error handling the plan requires are
 never cut.
 
-Before using a library API you are not certain of, look it up for the version installed:
-LSP hover or its types in node_modules first, then usage docs (context7 when available).
+Before using a library API you are not certain of, read the types of the version installed.
 
 Before starting, read the plan's `## 💥 Blast radius` and `## 📈 Scorecard` sections.
 When the plan scores Risk ≥ 8 or Coupling ≥ 7, re-check the changed symbols' callers before
-editing (LSP `findReferences` where a language server covers the file, Grep otherwise) and confirm no caller was missed.
+editing (Grep) and confirm no caller was missed.
 
 Other tasks may be in flight on this branch. NEVER modify a file outside the
 plan's "Files touched" list (on a rework after a sliced STACK REVIEW, a file a "Still open"

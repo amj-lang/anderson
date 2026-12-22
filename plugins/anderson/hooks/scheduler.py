@@ -27,6 +27,15 @@ def setf(t, k, v):
     return re.sub(rf"^(\s*(?:[-*]\s+)?\**{re.escape(k)}\**\s*:\s*\**).*?(\**\s*)$",
                   rf"\g<1>{v}\g<2>", t, flags=re.M)
 
+def auto_rework(t):
+    """The first `fix_first` goes straight to one rework round inside /anderson:approve-plan, so no
+    gate notice may interrupt it, unless a finding is the human's call (`[owner]`)."""
+    if "## Still open" not in t:
+        return False
+    still = t.split("## Still open", 1)[1].split("\n## ", 1)[0]
+    return ((field(t, "diff_verdict") or "").startswith("fix_first") and field(t, "iteration") == "1"
+            and "[owner]" not in still)
+
 def emit(obj):
     print(json.dumps(obj))
 
@@ -73,6 +82,9 @@ def main():
                   "plan.md, then advance to plan-review again. No subagent runs here.")
         emit({"hookSpecificOutput": {"hookEventName": hook_event, "additionalContext": notice}})
         sys.exit(0)
+    # Approved in words: the band mod is about to start the fresh session, `gate: human` would undo it.
+    if stage == "plan_review" and field(t, "gate") == "approved": sys.exit(0)
+    if stage == "diff_review" and auto_rework(t): sys.exit(0)
     nxt, gate, directive = NEXT[stage]; t = setf(t, "stage", nxt)
     if gate == "grill":
         open(path, "w").write(setf(t, "gate", "human"))

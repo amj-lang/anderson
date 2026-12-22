@@ -130,7 +130,7 @@ step. NEVER force-push; never touch an existing branch destructively.
 
 6. Log the run, THEN remove disposable scratch (the log reads state.md, so order matters):
    `python3 "${CLAUDE_PLUGIN_ROOT}/bin/runlog.py" "feature-research/<key>" --mode gated --outcome shipped --pr <PR url, or none>`
-   (a local file, never sent anywhere), then `rm -rf "feature-research/<key>"` — only when
+   (a local file, never sent anywhere; show me the `A/B …` line when it prints one), then `rm -rf "feature-research/<key>"` — only when
    `<key>` is non-empty and contains no `/` or `..`; otherwise leave the scratch and say so.
    (Git history + PR are the durable record; the plan's durable sections — what & why, criteria,
    design, scorecard, blast radius, error handling — are embedded in the PR body at step 1,

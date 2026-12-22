@@ -54,6 +54,19 @@ class TestSetf(unittest.TestCase):
         self.assertEqual(field(setf("stage: plan", "stage", "grill"), "stage"), "grill")
 
 
+class TestAutoRework(unittest.TestCase):
+    STATE = "iteration: 1\ndiff_verdict: fix_first\n## Still open\n- api.py:3 leaks · fix: local\n"
+
+    def test_first_fix_first_runs_on_without_a_gate(self):
+        self.assertTrue(scheduler.auto_rework(self.STATE))
+
+    def test_owner_call_second_round_and_ship_stop_at_the_gate(self):
+        self.assertFalse(scheduler.auto_rework(self.STATE.replace("- api.py", "- [owner] api.py")))
+        self.assertFalse(scheduler.auto_rework(self.STATE.replace("iteration: 1", "iteration: 2")))
+        self.assertFalse(scheduler.auto_rework(self.STATE.replace("fix_first", "ship")))
+        self.assertFalse(scheduler.auto_rework(self.STATE.replace("## Still open", "## Open")))  # unreadable: ask
+
+
 class TestNEXT(unittest.TestCase):
     def test_plan(self):
         self.assertEqual(NEXT["plan"], ("grill", "grill", None))

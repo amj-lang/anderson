@@ -6,7 +6,7 @@ import unittest
 AGENTS = os.path.join(os.path.dirname(__file__), "..", "agents")
 # (base, twin suffix, twin model, twin effort): -fable escalates the model, -medium lowers the effort
 TWINS = [("plan-reviewer", "fable", "fable", "high"), ("reviewer", "fable", "fable", "high"),
-         ("plan-reviewer", "medium", "opus", "medium"), ("reviewer", "medium", "opus", "medium")]
+         ("plan-reviewer", "medium", "opus", "medium"), ("lens", "medium", "opus", "medium")]
 
 
 def split(name):
@@ -50,7 +50,7 @@ class TestTierRuleDrift(unittest.TestCase):
             return f.read()
 
     def test_new_thresholds_everywhere_old_ones_nowhere(self):
-        for name in ("tiering", "start", "auto"):
+        for name in self.FILES:  # approve-plan too: it runs in a cleared session and can't look the rule up
             for want in ("Coupling ≥ 8", "Confidence ≤ 3"):
                 self.assertIn(want, self.text(name), f"{name}.md lacks {want}")
         for name in ("tiering", "approve-plan", "auto"):
@@ -88,6 +88,34 @@ class TestReworkClasses(unittest.TestCase):
         self.assertIn("DEEP CAP", rework)
         self.assertIn("DEEP CAP", auto)
         self.assertIn("· recurs", read(AGENTS, "reviewer.md"))
+
+
+class TestLeanFlow(unittest.TestCase):
+    """The lean arm changes three files that must agree, and must never touch the full arm."""
+
+    def read(self, *p):
+        with open(os.path.join(*p), encoding="utf-8") as f:
+            return f.read()
+
+    def test_proof_tag_and_judge_round_only_exist_in_lean(self):
+        reviewer, rework, approve = self.read(AGENTS, "reviewer.md"), self.read(COMMANDS, "rework.md"), self.read(COMMANDS, "approve-plan.md")
+        self.assertIn("In a `flow: lean` run there is one more tag, `proof`", reviewer)
+        self.assertIn("- PROOF (`flow: lean` only)", rework)
+        self.assertIn("JUDGE ROUND", reviewer)
+        self.assertIn("JUDGE ROUND", approve)
+        self.assertIn("evals.py\" assign", self.read(COMMANDS, "start.md"))
+
+    def test_owner_findings_stop_the_automatic_round(self):
+        for name in ("reviewer.md",):
+            self.assertIn("starts with `[owner]`", self.read(AGENTS, name))
+        self.assertIn("`[owner]`", self.read(COMMANDS, "approve-plan.md"))
+
+    def test_lens_seats_never_repeat_the_suite_and_no_profile_names_dead_tools(self):
+        self.assertIn("Never run the test suite", self.read(AGENTS, "lens.md"))
+        for name in os.listdir(AGENTS):
+            t = self.read(AGENTS, name)
+            self.assertNotIn("LSP", t, name)
+            self.assertNotIn("context7", t, name)
 
 
 class TestAutoGrillHandoff(unittest.TestCase):

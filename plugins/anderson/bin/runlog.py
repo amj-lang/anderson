@@ -9,9 +9,10 @@ Each line also carries `cost` {stage: {tokens, ms}}, `tokens`, `duration_ms` (fr
 <task-dir>/cost.jsonl, which record consumes: removed after the line is appended), `scorecard`,
 `tier_line` and `size_k` (from plan.md), and `blocking` (diff-review blocking findings per round,
 from state.md `diff_blocking:` lines). Missing sources omit the cost keys / give {}, None and [].
+`version` is the plugin that ran, `kind` the plan's `**Kind:**` line, `orchestrator` the main session's
+own {tokens, billed}: kept out of `cost` and `tokens`, so older lines still compare.
 
-ponytail: outcome is what's known when the run ends; post-merge bugs and reverts aren't tracked.
-Add a field when a label or revert detector exists to feed it.
+The outcome here is what's known when the run ends; bin/evals.py looks up what happened after the merge.
 """
 import argparse
 import json
@@ -73,34 +74,52 @@ def _union_ms(ds):
     return total
 
 
+def state_of(text):
+    """The STATE block of a state.md as {key: value}."""
+    block = text.split("<!-- STATE:START -->", 1)[-1].split("<!-- STATE:END -->", 1)[0]
+    return dict(m.groups() for m in re.finditer(r"^([a-z_]+):[ \t]*(.*?)[ \t]*$", block, re.M))
+
+
+def version():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            return json.load(f)["version"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def plan_facts(task_dir):
-    """Planner Scorecard numbers and the `**Tier:**` line from plan.md ({} / None when absent)."""
+    """Planner Scorecard numbers, the `**Tier:**` line, the Size and the Kind from plan.md ({} / None when absent)."""
     try:
         with open(os.path.join(task_dir, "plan.md"), encoding="utf-8") as f:
             plan = f.read()
     except (OSError, ValueError):
-        return {}, None, None
+        return {}, None, None, None
     score = {}
     for m in re.finditer(r"^\|\s*(Risk|Horizontality|Testability|Reversibility|Confidence|Coupling)\b[^|]*\|\s*(\d{1,3})\b", plan, re.M):
         score.setdefault(m[1].lower(), int(m[2]))
     t = re.search(r"^\*\*Tier:\*\*\s*(.*)$", plan, re.M)
     size = re.search(r"^\*\*Size:\*\*\s*~?(\d+)k", plan, re.M)
-    return score, t[1].strip() if t else None, int(size[1]) if size else None
+    kind = re.search(r"^\*\*Kind:\*\*\s*`?([a-z]+)", plan, re.M)
+    return score, t[1].strip() if t else None, int(size[1]) if size else None, kind[1] if kind else None
 
 
 def record(task_dir, mode, outcome, pr):
     with open(os.path.join(task_dir, "state.md"), encoding="utf-8") as f:
         text = f.read()
-    block = text.split("<!-- STATE:START -->", 1)[-1].split("<!-- STATE:END -->", 1)[0]
-    state = dict(m.groups() for m in re.finditer(r"^([a-z_]+):[ \t]*(.*?)[ \t]*$", block, re.M))
+    state = state_of(text)
     ledger = cost(task_dir)
-    score, tier_line, size_k = plan_facts(task_dir)
+    main = ledger.pop("orchestrator", None)
+    score, tier_line, size_k, kind = plan_facts(task_dir)
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     extra = {"cost": ledger, "tokens": sum(c["tokens"] for c in ledger.values()),
              "duration_ms": sum(c["ms"] for c in ledger.values())} if ledger else {}
     if ledger and all("billed" in c for c in ledger.values()):
         extra["billed"] = sum(c["billed"] for c in ledger.values())
+    if main:
+        extra["orchestrator"] = {k: main[k] for k in ("tokens", "billed") if k in main}
     return {
+        "version": version(),
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "repo": os.path.basename(top.stdout.strip()) or None,
         "mode": mode,
@@ -113,11 +132,12 @@ def record(task_dir, mode, outcome, pr):
         "blocking": [int(n) for n in re.findall(r"\bdiff_blocking:\s*(\d+)", text)],
         # `(own <k>)`: blocking findings AGENT SMITH found that no crew lens raised (0.82.0+)
         "blocking_own": [int(n) for n in re.findall(r"\bdiff_blocking:\s*\d+\s*\(own\s*(\d+)\)", text)],
-        "rework_classes": re.findall(r"\brework_class:\s*(edit|local|deep)\b", text),
+        "rework_classes": re.findall(r"\brework_class:\s*(edit|proof|local|deep)\b", text),
         **extra,
         "scorecard": score,
         "tier_line": tier_line,
         "size_k": size_k,
+        "kind": kind,
     }
 
 
@@ -175,7 +195,7 @@ def summary(runs):
               for p in PERSONAS if plan[p, 1]]
     classes = Counter(c for r in runs for c in r.get("rework_classes", []))
     if classes:
-        lines.append("rework class " + " · ".join(f"{c} {classes[c]}" for c in ("edit", "local", "deep")))
+        lines.append("rework class " + " · ".join(f"{c} {classes[c]}" for c in ("edit", "proof", "local", "deep") if classes[c] or c != "proof"))
         for t in sorted(tiers):  # DEEP CAP target (rework.md): deep in at most 25% of rounds
             cs = [c for r in runs if r["state"].get("tier", "?") == t for c in r.get("rework_classes", [])]
             if cs:
@@ -250,3 +270,6 @@ if __name__ == "__main__":
         except OSError:
             pass
     print(f"run logged → {LOG}")
+    import evals  # late: evals imports this module
+    if evals.progress():
+        print(evals.progress())

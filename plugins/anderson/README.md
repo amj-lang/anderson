@@ -1,7 +1,7 @@
 # anderson
 
 [![ci](https://github.com/amj-lang/anderson/actions/workflows/ci.yml/badge.svg)](https://github.com/amj-lang/anderson/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/version-0.82.0-blue)](https://github.com/amj-lang/anderson)
+[![version](https://img.shields.io/badge/version-0.83.0-blue)](https://github.com/amj-lang/anderson)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8A2BE2)](https://github.com/amj-lang/anderson)
 
@@ -130,8 +130,8 @@ The fleet terminal boots into the same rain:
 | THE MEROVINGIAN  | `diff_review` | dead-code lens seat: what this diff orphaned | opus / medium (high from HARD) |
 | THE ONE          | `done`        | shipped — commit + PR                  | — (terminal)   |
 
-SERAPH, NIOBE and THE MEROVINGIAN are not agents of their own: each is the `reviewer` agent in a
-lens seat. From HARD up `bin/crew.py` summons them from what the diff touches (paths and changed
+SERAPH, NIOBE and THE MEROVINGIAN share one agent, `lens` (`agents/lens.md`), each holding one lens.
+They never re-run the test suite: half of them used to, and it is another seat's job. From HARD up `bin/crew.py` summons them from what the diff touches (paths and changed
 lines, no model call); below HARD only the plan's `**Crew hint:**` seats one at diff review, since
 the pattern seats there confirmed 0 of 6 findings: SERAPH for auth, sessions, API routes, input parsing, SQL/shell/HTML building,
 secrets, dependencies, and always from HARD up; NIOBE for queries, loops over I/O, React effects,
@@ -142,6 +142,25 @@ text), before THE ORACLE, which folds each confirmed finding into plan.md: a des
 plan edit there instead of a rework round after the code exists. THE MEROVINGIAN waits for the diff.
 The planner can add a seat the rules would miss with a `**Crew hint:**` line in plan.md (an auth check
 inside business logic, a hot path behind a helper); hints only add, they never remove a rule's pick.
+
+### Is it getting better? `/anderson:eval`
+
+| Type | You get |
+|---|---|
+| `/anderson:eval` | a card in the terminal and a local page (`~/.claude/anderson/evals.html`): the A/B test, the weekly trend, spend by stage, results by tier, kind and area |
+| `/anderson:eval ab` | starts the A/B test: from now on gated NORMAL and HARD tasks alternate between the `full` and the `lean` flow on their own |
+| `/anderson:eval full` · `lean` | ends the test and pins that flow |
+
+The test is off until you turn it on. Once on there is nothing to remember: `/anderson:start` picks the
+arm after the tier is known (balanced inside each tier), the run log records it, a line after each ship
+shows the score (`A/B lean-review-1 · full 7/20 · lean 6/20`), and once a week a session start prints
+where it stands. It asks for a decision at 20 runs per arm plus 7 days (once more at 30 if that settles nothing),
+earlier only if the lean arm lets bugs through. It never switches your flow by itself. What the arms are, and why:
+[docs/tiering.md](docs/tiering.md#flow-and-kind).
+
+Quality is measured after the merge: a bug **escaped** when, within 7 days, a PR titled `fix`, `revert`
+or `hotfix` replaced 3 or more lines the run's PR had added. It needs `gh`, reads only your own PRs, and
+keeps line hashes, not source. GitLab MRs are not looked up.
 
 ### Run log
 
@@ -163,7 +182,7 @@ NIOBE        seated   5 · confirmed 0/2 raised
 MEROVINGIAN  seated  17 · confirmed 11/14 raised
 ```
 
-Tokens and time come from a ledger the band writes per subagent seat (`feature-research/<task>/cost.jsonl`, folded into the run line when it ends); older runs, or runs without the band, print `n/a`. Main-loop tokens are not attributed to a stage.
+Tokens and time come from a ledger the band writes per subagent seat (`feature-research/<task>/cost.jsonl`, folded into the run line when it ends); older runs, or runs without the band, print `n/a`. The main session's own tokens are logged apart, as `orchestrator` (0.83.0).
 
 A seat that is seated often and confirmed rarely is a pattern to tighten in `bin/crew.py`; a bug that
 shipped without the seat that should have caught it is a pattern to widen.
@@ -298,19 +317,6 @@ per-project. Restart Claude Code fully (not just `/reload`) after installing.
    contains the files.
 4. Then `/plugin install anderson@dodge-this` and restart once more.
 
-### Recommended companion plugins
-
-Every agent already lists these tools; they light up once the plugin is installed:
-
-```
-claude plugin install typescript-lsp@claude-plugins-official   # + npm i -g typescript-language-server typescript
-claude plugin install context7@claude-plugins-official         # current library docs (hosted MCP)
-```
-
-LSP gives exact reference tracing (blast radius, THE MEROVINGIAN); context7 gives the planner,
-plan-reviewer, implementer and test-fixer current library docs instead of memory. Without them
-the agents fall back to Grep and the installed types.
-
 ## Install — for your team
 
 Push the repo somewhere they can read it, then each teammate runs the same two
@@ -342,11 +348,12 @@ then restart fully. If it doesn't take, `/plugin marketplace remove dodge-this` 
 | Command | What it does | What to expect |
 |---------|--------------|----------------|
 | `/anderson:start <slug> <goal>` | **Entry point** (gated mode). Normalizes any ticket/design reference into scratch (intake), seeds `state.md`, plans, **grills you** one question at a time, then plan-reviews (edits the plan inline). | Halts at 🛑 **Gate 1** on a TL;DR card (what · criteria · scorecard · verdict); open `plan.md` when a line raises doubt. |
-| `/anderson:approve-plan <slug>` | Pass **Gate 1**: implement + independent diff-review. | Code + `audit.md` written, review appended. Halts at 🛑 **Gate 2**. Read `## 🔭 Review` AND the diff. |
+| `/anderson:approve-plan <slug>` | Pass **Gate 1**: clears the session (the plan is on disk; the grill would be re-read on every turn), then implement + independent diff-review. A first `fix_first` runs one rework round by itself, unless a finding is marked `[owner]`. | Code + `audit.md` written, review appended. Halts at 🛑 **Gate 2**. Read `## 🔭 Review` AND the diff. |
 | `/anderson:approve-diff <slug>` | Pass **Gate 2** = **SHIP for real**: branch `anderson/<slug>` + commit + push + open PR (all guarded), then clean scratch. | Branch + PR URL, or a local-commit fallback if no remote/`gh`. **Never force-pushes.** |
 | `/anderson:rework <slug>` | Diff review said `fix_first` — loop the implementer on the "Still open" blockers only, then re-review. | Back to 🛑 **Gate 2**. Bounded by `max_iterations`. |
 | `/anderson:status <slug>` | Dashboard / sanity check. | Current stage, next agent + model/effort, both verdicts, iteration vs max, and the `CLAUDE_CODE_SUBAGENT_MODEL` override check. Read-only. |
 | `/anderson:proto <what> [--task <slug>]` | A visual question words won't settle (a screen, a terminal row). | THE CONSTRUCT (`prototyper`, sonnet/medium) builds 2-3 variants that differ on layout, hierarchy or interaction: ASCII for terminal UIs (driving the repo's own renderer when it has one), self-contained HTML for web (using the repo's tokens). You pick, mix, or say `again <steer>`. Inside a task the pick lands in `design/` and becomes a `source: design` criterion. The grill offers it on every 🎨 question. |
+| `/anderson:eval [ab\|full\|lean]` | Is anderson getting better? | Card + local page, see [above](#is-it-getting-better-andersoneval). |
 | `/anderson:demo` | Zero-token dry-run of the whole pipeline. | The crew band at every stage + both gate cards. No agents, no files, no tokens. |
 | `/anderson:auto <id> <title> [body\|@file]` | **Autonomous mode** — no gates: plan → plan-gate → RED test → implement → CI-veto + panel diff-gate → **draft PR**. | Terminal SHIP (draft PR) or abort + `report.md`. Review the PR — auto mode is experimental. |
 | `/anderson:help` | Static quick-reference card: every command, arguments, gates, tiers. | One printed card. Reads nothing, no agents, no state — for the live dashboard use `:status`. |
@@ -358,7 +365,8 @@ invocation (`/anderson` alone) does **not** resolve — Claude Code namespaces p
 commands — so the start command is `/anderson:start`. None of these are mandatory
 anyway: once a flow is running you can drive every gate in plain text —
 "approved, go" / "ship it" / "rework the blockers" — since the agents read the
-same `state.md`.
+same `state.md`. (Approving the plan in words starts the fresh session through the crew band; on a build
+without mods, type the command.)
 
 **What you see while it runs.** The crew band, just above the prompt: stage dots, one
 box per running agent (persona, model/effort, what it does right now, its verdict when
@@ -392,7 +400,7 @@ diff_verdict:    pending
 <!-- STATE:END -->
 ```
 
-Fields: `task` = slug; `stage` = current pipeline stage; `gate` = `none` or `human`;
+Fields: `task` = slug; `stage` = current pipeline stage; `gate` = `none`, `human` or `approved` (a plan approved in words, about to start in a fresh session);
 `iteration` = rework pass count; `max_iterations` = hard cap on implement↔review loops;
 `exit_rule` = the human-readable rule the diff reviewer enforces; `plan_verdict` /
 `diff_verdict` = `pending`, `ship`, `fix_first`, or `regrill`.
