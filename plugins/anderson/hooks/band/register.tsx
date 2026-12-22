@@ -30,6 +30,7 @@ async function log($: EngineInterface, line: string) {
 }
 
 const APPROVE = 'anderson:approve-plan'
+let letTypedThrough = false // the plugin's own run was refused: the person's next one must not be held again
 const RETRY_MS = 250
 const RETRIES = 20 // 5 s: session.load refuses while the turn that asked for it is still closing
 
@@ -41,7 +42,7 @@ function approveFresh($: EngineInterface, args: string) {
     async () => !(await $.session.load({ messages: [] })).skip,
     async cleared => {
       if (!cleared) $.ui.toast('anderson: this session could not be cleared, going on in it')
-      await $.command.run({ command: APPROVE, args }).catch(() => $.ui.toast(`anderson: type /${APPROVE} ${args}`))
+      await $.command.run({ command: APPROVE, args }).catch(() => { letTypedThrough = true; $.ui.toast(`anderson: type /${APPROVE} ${args}`) })
     },
     () => $.clock.sleep(RETRY_MS),
     RETRIES,
@@ -90,7 +91,6 @@ async function refresh($: EngineInterface) {
 
 export const register: Register = on => {
   let timer: { cancel(): void } | undefined
-  let approved: string | undefined // the task a worded approval already launched
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     await refresh($)
@@ -158,10 +158,14 @@ export const register: Register = on => {
       } else if (u) await log($, mainLine(u, await $.clock.now()))
       await refresh($)
       // Approved in words ("approved, go", "y" to a split): start.md wrote `gate: approved` and ended the turn.
+      // The approval is used up on disk before it launches, so no later turn or session can replay it.
       const p = await read($, pipeA)
-      if (!id && p?.stage === 'plan_review' && p.gate === 'approved') {
-        if (approved !== p.task) { approved = p.task; approveFresh($, p.task) }
-      } else if (!id) approved = undefined
+      if (!id && e.reason === 'answer' && p?.stage === 'plan_review' && p.gate === 'approved') {
+        const path = `${await $.session.root()}/feature-research/${p.task}/state.md`
+        await $.fs.write(path, (await $.fs.read(path)).replace(/^(gate:\s*)approved/m, '$1none'))
+        await refresh($)
+        approveFresh($, p.task)
+      }
     } catch {}
     return r
   })
@@ -169,7 +173,9 @@ export const register: Register = on => {
   // Typed /anderson:approve-plan: hold it, clear, run it again. The second pass comes from this plugin.
   on('command.run', { command: APPROVE }, async ($, e, next) => {
     const args = e.args.trim() || (await read($, taskA).catch(() => null)) || ''
-    if (e.origin.kind === 'plugin' || !args) return next(e)
+    // Only a person at the prompt (or their phone): `claude -p` and our own second pass run straight through.
+    const typed = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
+    if (!typed || !args || letTypedThrough) { letTypedThrough = false; return next(e) }
     approveFresh($, args)
     return { text: `plan approved · fresh session, then implement (${args})` }
   }).catch(($, e, next) => next(e))

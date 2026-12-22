@@ -100,7 +100,7 @@ export async function clearThen(clear: () => Promise<boolean>, run: (cleared: bo
 export function nextStep(p: Pipe): string | undefined {
   // No grill entry: the grill's own card in the transcript already asks.
   if (p.stage === 'plan_review') return '/anderson:approve-plan'
-  if (p.stage === 'diff_review') return /block|rework/i.test(p.diffVerdict) ? '/anderson:rework' : '/anderson:approve-diff'
+  if (p.stage === 'diff_review') return /fix_first|block|rework/i.test(p.diffVerdict) ? '/anderson:rework' : '/anderson:approve-diff'
   return undefined
 }
 

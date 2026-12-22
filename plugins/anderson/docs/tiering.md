@@ -173,10 +173,14 @@ slices share one diff review, and auto has another gate.
 
 Why these cuts: reviewing cost 2.5× implementing (133 sessions, Nov 9 to Dec 16); 39 of 84 blocking
 items were docs or test evidence; the diff crew was confirmed 210 times out of 245 at HARD; and plans
-with more confirmed plan-crew findings did not get cleaner diffs. Security keeps its seat on both arms.
+with more confirmed plan-crew findings did not get cleaner diffs. SERAPH still
+reads every HARD diff and every sensitive plan on both arms.
 
-Reading it: 20 shipped runs per arm (enough to see a ~40% saving, given the spread between runs), then
-7 days after the merges to count escaped bugs. `spend` is billing-weighted tokens, seats plus main
+Reading it: the verdict is read on the first 20 shipped runs per arm (enough to see a ~40% saving, given
+the spread between runs), 7 days after they merge, and once more at 30. Never in between: a look per run
+would call a false winner twice as often. Escaped bugs are a tripwire, not a proof: 20 runs can show that
+lean leaks a lot more, not that it leaks exactly as little. A run nobody could check for bugs blocks the
+verdict instead of counting as clean. Split tasks and aborted runs stay out of the cost. `spend` is billing-weighted tokens, seats plus main
 session, compared per planned token within a tier. The report proposes; you switch the flow.
 
 ## The short path (TRIVIAL)

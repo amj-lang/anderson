@@ -64,6 +64,7 @@ class TestAutoRework(unittest.TestCase):
         self.assertFalse(scheduler.auto_rework(self.STATE.replace("- api.py", "- [owner] api.py")))
         self.assertFalse(scheduler.auto_rework(self.STATE.replace("iteration: 1", "iteration: 2")))
         self.assertFalse(scheduler.auto_rework(self.STATE.replace("fix_first", "ship")))
+        self.assertFalse(scheduler.auto_rework(self.STATE.replace("## Still open", "## Open")))  # unreadable: ask
 
 
 class TestNEXT(unittest.TestCase):

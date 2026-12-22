@@ -30,7 +30,9 @@ def setf(t, k, v):
 def auto_rework(t):
     """The first `fix_first` goes straight to one rework round inside /anderson:approve-plan, so no
     gate notice may interrupt it, unless a finding is the human's call (`[owner]`)."""
-    still = t.split("## Still open", 1)[-1].split("\n## ", 1)[0]
+    if "## Still open" not in t:
+        return False
+    still = t.split("## Still open", 1)[1].split("\n## ", 1)[0]
     return ((field(t, "diff_verdict") or "").startswith("fix_first") and field(t, "iteration") == "1"
             and "[owner]" not in still)
 

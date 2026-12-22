@@ -50,7 +50,7 @@ class TestTierRuleDrift(unittest.TestCase):
             return f.read()
 
     def test_new_thresholds_everywhere_old_ones_nowhere(self):
-        for name in ("tiering", "start", "auto"):
+        for name in self.FILES:  # approve-plan too: it runs in a cleared session and can't look the rule up
             for want in ("Coupling ≥ 8", "Confidence ≤ 3"):
                 self.assertIn(want, self.text(name), f"{name}.md lacks {want}")
         for name in ("tiering", "approve-plan", "auto"):

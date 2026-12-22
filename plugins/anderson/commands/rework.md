@@ -33,11 +33,12 @@ Then, by class:
   file is code). Measure the delta. Still `edit` → move the fixed items from "Still open" to
   `## Done so far`, set `diff_verdict: ship (edit round, unreviewed)`, `gate: human`, and print
   the GATE 2 card below. No tests, no crew, no AGENT SMITH.
-- PROOF (`flow: lean` only): the code is right, its proof isn't. iteration += 1 (max_iterations applies).
+- PROOF (`flow: lean` only): the code is right, its proof isn't. iteration += 1 (max_iterations applies),
+  `stage: implement`, `gate: none`.
   Invoke the **implementer** on "Still open", told "PROOF ROUND: change tests and Evidence cells only;
   show each new or repaired test failing with the change it proves reverted, then passing". Run the full
   suite (tee to `evidence/tests.log`; red → TRINITY). Measure the delta: a product file changed →
-  `local`. Else set `diff_verdict: ship (proof round, unreviewed)`, `gate: human`, print the GATE 2 card
+  `local`. Else set `stage: diff_review`, `diff_verdict: ship (proof round, unreviewed)`, `gate: human`, print the GATE 2 card
   below with `rework proof · <n> proofs repaired · suite green`. No crew, no AGENT SMITH.
 - LOCAL: run `${CLAUDE_PLUGIN_ROOT}/commands/approve-plan.md` top to bottom (iteration, re-tier,
   TIER LINE, implement, TRINITY on red, then step 2) with step 2 replaced by a VERIFY ROUND, unless

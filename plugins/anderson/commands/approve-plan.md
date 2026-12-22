@@ -9,14 +9,18 @@ This session was usually cleared on approval: plan.md and state.md are the whole
 In state.md set plan_verdict=ship, gate=none, iteration += 1.
 Below HARD (tier trivial or normal) the cap is 2 whatever state.md says: one rework round, then
 you decide (in runs.jsonl 57 of 77 first rework rounds left nothing blocking).
-If iteration > max_iterations, print `EXIT · hit max_iterations`, log the run
+The automatic round (step 2b) never uses up yours: when state.md has `auto_rework: 1`, the cap is one higher.
+If iteration > that cap, print `EXIT · hit max_iterations`, log the run
 (`python3 "${CLAUDE_PLUGIN_ROOT}/bin/runlog.py" feature-research/<task> --mode gated --outcome aborted:max_iterations`) and STOP.
 
 DIFF REVIEW SEAT: derived from state.md `tier`; no flag, no state field.
 RE-TIER FIRST — before reading the seat, re-tier and take the MAX (tier only ever escalates,
-never drops). Two inputs. The plan's `## 📈 Scorecard`: apply the tier rule of
-`/anderson:start` to the Reviewer column where the plan-reviewer filled it (a plan the reviewer
-scored above Risk 2, above Coupling 3 or below Confidence 8 is not TRIVIAL). And the ACTUAL
+never drops). Two inputs. The plan's `## 📈 Scorecard`: apply this rule
+to the Reviewer column where the plan-reviewer filled it, first match wins:
+  - CRITICAL: Risk ≥ 9
+  - HARD: Risk ≥ 7 OR Coupling ≥ 8 OR Confidence ≤ 3 OR Testability ≥ 7, OR Risk ≥ 5 on a sensitive change
+  - NORMAL: a sensitive change below Risk 5 (`sensitive: yes`), or anything not TRIVIAL
+  - TRIVIAL: Risk ≤ 2 AND Coupling ≤ 3 AND Confidence ≥ 8. And the ACTUAL
 diff, measured after the implementer returns (step 1): `git diff --stat` showing ≥400 changed lines OR ≥15 files (tests, lockfiles
 and generated files excluded; "generated" = marked `linguist-generated` in `.gitattributes` or carrying a generated / do-not-edit header; vendored and minified code counts toward the size.) → at least HARD; a diff that alters an
 auth/permission check, secret/crypto handling, locking/concurrency, or builds a shell command /
@@ -102,10 +106,10 @@ the one exception: they all read the same finished diff and each writes only its
    audit.md or any other review. Write ONLY `feature-research/<task>/review-<lens>-r<iteration>.md`;
    do not touch plan.md or state.md." Wait for every seat.
    Then invoke the **reviewer** subagent as AGENT SMITH (**reviewer-fable** at HARD and
-   CRITICAL, except LEAN HARD and `flow: lean`) → reads the lens reviews, appends diff review under `## 🔭 Review`
+   CRITICAL; at HARD only, `reviewer` for LEAN HARD and for a `flow: lean` run) → reads the lens reviews, appends diff review under `## 🔭 Review`
    in plan.md; sets diff_verdict.
 2b. ONE REWORK ROUND IS AUTOMATIC. `diff_verdict: fix_first`, `iteration: 1` and no "Still open" item
-   starting `[owner]` → don't stop: run `${CLAUDE_PLUGIN_ROOT}/commands/rework.md` for this task now, in
+   starting `[owner]` → don't stop: add `auto_rework: 1` to the STATE block and run `${CLAUDE_PLUGIN_ROOT}/commands/rework.md` for this task now, in
    this turn, and stop at the Gate 2 card it ends on, with `rework 1 round, automatic` in its tier line.
    (95 of 114 HARD runs in runs.jsonl went through that round.) An `[owner]` item, or a
    second `fix_first`, is mine: print the card.

@@ -83,6 +83,15 @@ class TestAssign(unittest.TestCase):
             evals.assign(d)
             self.assertEqual((self.flow(d)["flow"], self.flow(d).get("experiment")), ("full", None), name)
 
+    def test_the_tier_must_be_known_and_its_case_does_not_matter(self):
+        evals.save(evals.CONFIG, {"flow": "ab"})
+        d = self.task("early", "pending")
+        self.assertIn("flow not set", evals.assign(d))
+        self.assertNotIn("flow", self.flow(d))
+        d = self.task("caps", "HARD")
+        evals.assign(d)
+        self.assertEqual(self.flow(d)["experiment"], evals.EXP["id"])
+
     def test_pinned_lean_never_reaches_critical(self):
         evals.save(evals.CONFIG, {"flow": "lean"})
         self.assertEqual(evals.assign(self.task("x", "hard")), "flow: lean")
@@ -113,6 +122,41 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(self.status(20, 20), "extend")
         self.assertEqual(self.status(30, 30), "keep")
         self.assertEqual(self.status(20, 20, lean=2000), "keep")
+
+    def test_no_bug_data_is_never_no_bugs(self):
+        runs, seen = world(20, 20, lean=500)
+        self.assertEqual(evals.decide(runs, {})[0], "soaking")  # offline, or no gh
+        for o in seen.values():
+            o.update(state="OPEN", merged=None, escaped=None)
+        self.assertEqual(evals.decide(runs, seen)[0], "soaking")
+
+    def test_cheaper_with_two_more_bugs_says_why_not(self):
+        status, says = evals.decide(*world(20, 20, lean=500, bugs=(1, 3)))
+        self.assertEqual(status, "keep")
+        self.assertIn("3/20 vs 1/20", says)
+
+    def test_aborted_runs_never_make_an_arm_look_cheap(self):
+        runs, seen = world(20, 20)
+        cheap = [dict(run("lean", 50 + i, billed=10)[0], outcome="aborted:budget") for i in range(10)]
+        self.assertEqual(evals.decide(runs + cheap, seen)[1], evals.decide(runs, seen)[1])
+        runs, seen = world(20, 20, lean=500)
+        self.assertEqual(evals.decide(runs, seen)[0], "adopt")
+        status, says = evals.decide(runs + cheap, seen)
+        self.assertEqual((status, "aborts more (10 vs 0)" in says), ("keep", True))
+
+    def test_the_verdict_is_read_at_20_and_30_only(self):
+        runs, seen = world(20, 20)
+        late = [run("lean", 60 + i, billed=1)[0] for i in range(9)]
+        for r in late:
+            r["ts"] = "2026-12-20T10:00:00"
+        more = [dict(run("full", 60 + i)[0], ts="2026-12-20T10:00:00") for i in range(9)]
+        self.assertEqual(evals.decide(runs + late + more, seen)[1], evals.decide(runs, seen)[1])
+
+    def test_a_task_split_after_its_arm_was_drawn_is_out(self):
+        runs, seen = world(20, 20, lean=300)
+        for r in runs[-5:]:
+            r["state"]["slice"] = "1/3"
+        self.assertIn("lean 15/20", evals.decide(runs, seen)[1])
 
     def test_other_experiments_do_not_count(self):
         self.assertEqual(self.status(30, 30, lean=300, exp="old"), "running")
@@ -165,7 +209,7 @@ class TestReport(unittest.TestCase):
         runs[0]["state"]["task"] = "<script>alert(1)</script>"
         old = {"outcome": "shipped", "ts": "2026-11-20T10:00:00", "mode": "gated", "pr": None, "state": {"tier": "normal", "iteration": "1"}, "crew_tally": {}}
         with open(os.path.join(tmp, "runs.jsonl"), "w") as f:
-            f.write("\n".join(map(json.dumps, [old, *runs])) + "\nnot json\n")
+            f.write("\n".join(map(json.dumps, [old, *runs, {"outcome": "shipped", "state": {}}])) + "\nnot json\n")
         with open(os.path.join(tmp, "outcomes.json"), "w") as f:
             json.dump({"prs": seen}, f)
         self.assertIn("full 3/20 · lean 2/20", self.cli("ab", tmp=tmp))

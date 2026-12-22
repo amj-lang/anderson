@@ -159,7 +159,8 @@ already routed the tier).
    because it sizes the grill too. Then run
    `python3 "${CLAUDE_PLUGIN_ROOT}/bin/evals.py" assign feature-research/<task>`: it writes `flow:
    full|lean` to state.md (one arm of the A/B test when `/anderson:eval ab` is on, else full).
-   Never choose or change the flow yourself: a hand-picked arm ruins the comparison.
+   Never choose or change the flow yourself, and don't tell me which arm I got: I'd read a lean diff
+   harder, and that ruins the comparison.
 4. GRILL.
    TRIVIAL GRILL (tier is trivial): no triage pass and no table walks. Ask only what a human
    must ratify: each LB row of `## ✅ Decisions` and each `derived` criterion, as 🔴 questions in
@@ -281,7 +282,7 @@ already routed the tier).
 
    PLAN CREW — who sits before THE ORACLE, so security and performance calls land in the plan,
    not in a rework after the code exists. From the repo root run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --plan feature-research/<task>/plan.md --flow <state.md flow> --hint <lenses> <plan.md "Files touched">`
+   `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --plan feature-research/<task>/plan.md --flow <state.md flow; missing → full> --hint <lenses> <plan.md "Files touched">`
    (lenses from plan.md's `**Crew hint:**` line, plus `security` when state.md has `sensitive: yes`;
    drop `--hint` when that leaves none): one line per
    seat, `<lens> <PERSONA> <agent> <model/effort> <reason>`, or `none` (always `none` at TRIVIAL
@@ -306,7 +307,7 @@ already routed the tier).
      assumptions: <n> load-bearing · all confirmed ✓   (each criterion has its own proof)
      scorecard: Risk <r> · Confidence <c> · Coupling <k> · Reversibility <v>
      tier <TIER> · plan_review <model/effort> · implement sonnet/medium · diff_review <model/effort | none (trivial: you review the diff)>
-     flow <full | lean><, A/B test — or ""> · plan crew <PERSONA + … | none><, plan_tally line — or "">
+     <A/B test on · — or "">plan crew <PERSONA + … | none><, plan_tally line — or "">
      verdict <plan_verdict> → /anderson:approve-plan <task> — or "approved, go" · full plan: feature-research/<task>/plan.md
    ```
    SPLIT CARD: when plan.md has a `## 🔪 Slices` section (Size ≥ 2 slices, never in slice mode),
@@ -348,7 +349,8 @@ already routed the tier).
    APPROVED IN WORDS ("approved, go", "lgtm", `y` to a split): don't run approve-plan in this session.
    Set `gate: approved` in state.md, print
    `plan approved · a fresh session starts by itself (nothing after 10 s? /anderson:approve-plan <task>)`
-   and end your turn. The band mod clears the session and runs the command.
+   and end your turn. The band mod clears the session and runs the command. Any other message at this
+   card: `gate:` stays `human`.
 
    Halt is unconditional even on a ship verdict. GATE-BLOCK RULE: the gate is not approvable while
    any `## ✅ Decisions` LB row is unconfirmed (✗) — the grill above should have caught this, but

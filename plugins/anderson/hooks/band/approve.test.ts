@@ -48,11 +48,27 @@ test('approved in words: gate: approved launches one fresh run, and the turn is 
   await $.prompt.submit({ text: 'look at feature-research/demo/plan.md' } as any)
   const turn = { answer: 'plan approved', reason: 'answer', usage: USAGE } as any
   await $.turn.complete(turn)
+  expect(files['/repo/feature-research/demo/state.md']).toContain('gate: none') // used up: nothing can replay it
   await $.turn.complete(turn)
   await clock.advance(20_000)
   expect(did.filter(d => d.startsWith('run'))).toEqual(['run anderson:approve-plan demo'])
   const first = JSON.parse((files['/repo/feature-research/demo/cost.jsonl'] ?? '').split('\n')[0] ?? '{}')
   expect(first).toEqual({ stage: 'orchestrator', seat: 'MAIN', tokens: 1110, billed: 250, start: 0, end: 0 })
+})
+
+test('claude -p runs the command as is: nothing would be left to run it after the exit', async ($, on) => {
+  const { clock, did } = world(on)
+  await $.command.run({ command: 'anderson:approve-plan', args: 'demo', ...TYPED, origin: { kind: 'sdk' } } as any)
+  await clock.advance(5000)
+  expect(did).toEqual(['run anderson:approve-plan demo'])
+})
+
+test('an interrupted turn is not an approval', async ($, on) => {
+  const { clock, did } = world(on, { gate: 'approved' })
+  await $.prompt.submit({ text: 'look at feature-research/demo/plan.md' } as any)
+  await $.turn.complete({ answer: '', reason: 'aborted', usage: USAGE } as any)
+  await clock.advance(5000)
+  expect(did).toEqual([])
 })
 
 test('a human gate launches nothing', async ($, on) => {

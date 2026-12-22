@@ -154,8 +154,8 @@ inside business logic, a hot path behind a helper); hints only add, they never r
 The test is off until you turn it on. Once on there is nothing to remember: `/anderson:start` picks the
 arm after the tier is known (balanced inside each tier), the run log records it, a line after each ship
 shows the score (`A/B lean-review-1 · full 7/20 · lean 6/20`), and once a week a session start prints
-where it stands. It asks for a decision after 20 runs per arm plus 7 days, earlier only if the lean arm
-lets bugs through. It never switches your flow by itself. What the arms are, and why:
+where it stands. It asks for a decision at 20 runs per arm plus 7 days (once more at 30 if that settles nothing),
+earlier only if the lean arm lets bugs through. It never switches your flow by itself. What the arms are, and why:
 [docs/tiering.md](docs/tiering.md#flow-and-kind).
 
 Quality is measured after the merge: a bug **escaped** when, within 7 days, a PR titled `fix`, `revert`
@@ -365,7 +365,8 @@ invocation (`/anderson` alone) does **not** resolve — Claude Code namespaces p
 commands — so the start command is `/anderson:start`. None of these are mandatory
 anyway: once a flow is running you can drive every gate in plain text —
 "approved, go" / "ship it" / "rework the blockers" — since the agents read the
-same `state.md`.
+same `state.md`. (Approving the plan in words starts the fresh session through the crew band; on a build
+without mods, type the command.)
 
 **What you see while it runs.** The crew band, just above the prompt: stage dots, one
 box per running agent (persona, model/effort, what it does right now, its verdict when
@@ -399,7 +400,7 @@ diff_verdict:    pending
 <!-- STATE:END -->
 ```
 
-Fields: `task` = slug; `stage` = current pipeline stage; `gate` = `none` or `human`;
+Fields: `task` = slug; `stage` = current pipeline stage; `gate` = `none`, `human` or `approved` (a plan approved in words, about to start in a fresh session);
 `iteration` = rework pass count; `max_iterations` = hard cap on implement↔review loops;
 `exit_rule` = the human-readable rule the diff reviewer enforces; `plan_verdict` /
 `diff_verdict` = `pending`, `ship`, `fix_first`, or `regrill`.

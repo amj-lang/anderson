@@ -86,7 +86,8 @@ impression; don't redo their lens. Append the tally to state.md `## Done so far`
 `crew_tally: SERAPH 1/2 · MEROVINGIAN 0/1` (confirmed/raised), so each seat's hit rate is
 measurable (`bin/runlog.py --summary`).
 
-JUDGE ROUND: when the invocation says so (`flow: lean`), the crew has already read this diff for
+JUDGE ROUND: only when the invocation says the words JUDGE ROUND (`flow: lean` alone does not
+mean one). The crew has already read this diff for
 security, performance and leftovers. Don't redo their lenses. Rule on each crew finding, opening
 only the hunk it names; walk the CRITERIA-EVIDENCE lens; read the hunks once for correctness and
 scope creep. No sweep of the repo, no test runs, no typecheck re-run: the logs are enough.

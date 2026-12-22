@@ -75,7 +75,8 @@ def lines_of(path):
 
 
 def all_runs():
-    return runlog.latest([r for r in lines_of(runlog.LOG) if isinstance(r.get("state"), dict) and r.get("outcome")])
+    return runlog.latest([r for r in lines_of(runlog.LOG) if isinstance(r.get("state"), dict) and r.get("outcome")
+                          and re.match(r"\d{4}-\d\d-\d\dT", str(r.get("ts")))])
 
 
 # ---------- the experiment ----------
@@ -99,7 +100,10 @@ def assign(task_dir):
     state = runlog.state_of(text)
     if state.get("flow") in EXP["arms"]:
         return f"flow: {state['flow']} (already set)"
-    mode, tier = load(CONFIG, {}).get("flow", "full"), state.get("tier")
+    state["tier"] = tier = state.get("tier", "").lower()
+    if tier in ("", "pending"):
+        return "flow not set: write the tier to state.md first, then run this again"
+    mode = load(CONFIG, {}).get("flow", "full")
     test = mode == "ab" and eligible(state)
     flow = pick(tier) if test else "lean" if mode == "lean" and tier in EXP["tiers"] else "full"
     add = f"flow:            {flow}\n" + (f"experiment:      {EXP['id']}\n" if test else "")
@@ -113,7 +117,9 @@ def assign(task_dir):
 
 
 def in_test(runs):
-    return [r for r in runs if r["state"].get("experiment") == EXP["id"] and r["state"].get("flow") in EXP["arms"]]
+    """Runs of this experiment. A task split at Gate 1 got its arm before the split: its diff review is deferred, so it is out."""
+    return [r for r in runs if r["state"].get("experiment") == EXP["id"] and r["state"].get("flow") in EXP["arms"]
+            and r["state"].get("tier") and "slice" not in r["state"]]
 
 
 def progress():
@@ -160,32 +166,49 @@ def arm_stats(runs, seen):
             "min": med([r["duration_ms"] / 6e4 for r in rs if r.get("duration_ms")]),
             "rework": sum(runlog.rework_rounds(r["state"]) > 0 for r in rs), "clean": (sum(b == 0 for b in first), len(first)),
             "escaped": sum(o["escaped"] for o in soaked), "soaked": len(soaked), "merged": sum(o.get("state") == "MERGED" for o in outs),
-            "closed": sum(o.get("state") == "CLOSED" for o in outs)}
+            "closed": sum(o.get("state") == "CLOSED" for o in outs), "aborted": len(runs) - len(rs)}
+
+
+def by_arm(runs):
+    return {a: [r for r in runs if r["state"]["flow"] == a] for a in EXP["arms"]}
 
 
 def decide(runs, seen):
-    """(status, sentence). The numbers propose; switching the default flow stays the person's call."""
-    test = in_test(runs)
-    s = {a: arm_stats([r for r in test if r["state"]["flow"] == a], seen) for a in EXP["arms"]}
-    full, lean, low = s["full"], s["lean"], min(s[a]["n"] for a in EXP["arms"])
-    if lean["escaped"] - full["escaped"] >= 3:
-        return "stop", f"lean let {lean['escaped']} bugs through, full {full['escaped']}. Go back: /anderson:eval full"
+    """(status, sentence). The numbers propose; switching the default flow stays the person's call.
+    The verdict is read twice, on the first per_arm runs and on the first max_per_arm: reading it at every
+    report would call a winner twice as often when there is none (11% instead of 6%, simulated)."""
+    test = sorted(in_test(runs), key=lambda r: r["ts"])
+    shipped = by_arm([r for r in test if r["outcome"] == "shipped"])
+    every = {a: arm_stats(v, seen) for a, v in by_arm(test).items()}
+    low = min(map(len, shipped.values()))
+    if every["lean"]["escaped"] - every["full"]["escaped"] >= 3:
+        return "stop", f"lean let {every['lean']['escaped']} bugs through, full {every['full']['escaped']}. Go back: /anderson:eval full"
     if low < EXP["per_arm"]:
-        return "running", f"Too early to call: full {full['n']}/{EXP['per_arm']}, lean {lean['n']}/{EXP['per_arm']} runs."
-    if any(x["soaked"] < .8 * x["merged"] for x in s.values()):
-        return "soaking", f"Enough runs. Waiting until {SOAK_DAYS} days after the merges to count escaped bugs."
-    e = effect(test, spend)
+        return "running", "Too early to call: " + ", ".join(f"{a} {len(shipped[a])}/{EXP['per_arm']}" for a in EXP["arms"]) + " runs."
+    look = EXP["max_per_arm"] if low >= EXP["max_per_arm"] else EXP["per_arm"]
+    sample = {a: v[:look] for a, v in shipped.items()}
+    s = {a: arm_stats(v, seen) for a, v in sample.items()}
+    full, lean = s["full"], s["lean"]
+    if any(x["soaked"] < .8 * (x["n"] - x["closed"]) for x in s.values()):
+        known = ", ".join(f"{a} {s[a]['soaked']}/{s[a]['n']}" for a in EXP["arms"])
+        return "soaking", f"Enough runs, not enough bug data yet: checked {known}. A run counts {SOAK_DAYS} days after its GitHub PR merges, and needs `gh`."
+    e = effect(sample["full"] + sample["lean"], spend)
     if not e:
         return "running", "Enough runs, but too few carry a full cost. Needs the crew band (Claude Code mods)."
     r, lo, hi = e
-    save_txt = f"{abs(1 - r) * 100:.0f}% {'less' if r < 1 else 'more'} (90% interval: {(1 - hi) * 100:.0f}% to {(1 - lo) * 100:.0f}% less)"
-    if hi < 1 and lean["escaped"] <= full["escaped"] + 1:
-        return "adopt", f"lean costs {save_txt}, escaped bugs {lean['escaped']} vs {full['escaped']}. Adopt it: /anderson:eval lean"
+    cost = f"lean costs {abs(1 - r) * 100:.0f}% {'less' if r < 1 else 'more'} (90% interval: {(1 - hi) * 100:.0f}% to {(1 - lo) * 100:.0f}% less)"
+    bugs = f"escaped bugs {lean['escaped']}/{lean['soaked']} vs {full['escaped']}/{full['soaked']} on full"
     if lo > 1:
-        return "keep", f"lean costs {save_txt}. Keep full: /anderson:eval full"
-    if low < EXP["max_per_arm"]:
-        return "extend", f"No clear winner yet: lean costs {save_txt}. Running on to {EXP['max_per_arm']} per arm."
-    return "keep", f"No clear saving after {low} per arm: lean costs {save_txt}. Keep full: /anderson:eval full"
+        return "keep", f"{cost}. Keep full: /anderson:eval full"
+    if hi < 1 and lean["escaped"] > full["escaped"] + 1:
+        return "keep", f"{cost}, but {bugs}. Not worth it: /anderson:eval full"
+    if hi < 1 and every["lean"]["aborted"] > every["full"]["aborted"] + 1:
+        return "keep", f"{cost}, but it aborts more ({every['lean']['aborted']} vs {every['full']['aborted']}). Not worth it: /anderson:eval full"
+    if hi < 1:
+        return "adopt", f"{cost}, {bugs} (no sign of more bugs, too few runs to prove it). Adopt it: /anderson:eval lean"
+    if look < EXP["max_per_arm"]:
+        return "extend", f"No clear winner at {look} per arm: {cost}. Next and last look at {EXP['max_per_arm']}."
+    return "keep", f"No clear saving after {look} per arm: {cost}. Keep full: /anderson:eval full"
 
 
 # ---------- what happened after the merge (gh, read only) ----------
@@ -234,7 +257,7 @@ def digest(patch, sign):
 
 def patch(url):
     m = PR.match(url)
-    out = gh("api", f"repos/{m[1]}/pulls/{m[2]}/files?per_page=100", "--jq", ".[] | {f: .filename, p: .patch}")
+    out = gh("api", "--paginate", f"repos/{m[1]}/pulls/{m[2]}/files?per_page=100", "--jq", ".[] | {f: .filename, p: .patch}")
     if out is None:
         return None
     rows = [json.loads(x) for x in out.splitlines()]
@@ -243,8 +266,10 @@ def patch(url):
 
 
 def merged_since(repo, day):
-    out = gh("pr", "list", "-R", repo, "--state", "merged", "--limit", "300", "--search", f"merged:>={day}", "--json", "url,title,mergedAt")
-    return None if out is None else [{"url": p["url"], "merged": epoch(p["mergedAt"])} for p in json.loads(out) if FIX.match(p["title"])]
+    out = gh("pr", "list", "-R", repo, "--state", "merged", "--limit", "1000", "--search", f"merged:>={day}", "--json", "url,title,mergedAt")
+    if out is None or len(json.loads(out)) >= 1000:  # cut short: unknown, never "no bugs"
+        return None
+    return [{"url": p["url"], "merged": epoch(p["mergedAt"])} for p in json.loads(out) if FIX.match(p["title"])]
 
 
 def gather(fn, items, until):
@@ -329,10 +354,10 @@ def card(runs, seen):
     out = [f"anderson evals · {len(runs)} runs · flow: {'A/B test on' if mode == 'ab' else mode}", ""]
     if mode == "ab" or in_test(runs):
         out += [f"A/B {EXP['id']} · {EXP['question']}", f"  {status.upper()} · {says}",
-                f"  {'flow':<6}{'runs':>6}{'spend':>8}{'min':>6}{'rework':>9}{'clean 1st':>11}{'escaped':>9}{'closed':>8}"]
-        for a in EXP["arms"]:
-            s = arm_stats([r for r in in_test(runs) if r["state"]["flow"] == a], seen)
-            out.append(f"  {a:<6}{s['n']:>6}{num(s['spend']):>8}{num(s['min']):>6}{part(s['rework'], s['n']):>9}{part(*s['clean']):>11}{part(s['escaped'], s['soaked']):>9}{s['closed']:>8}")
+                f"  {'flow':<6}{'runs':>6}{'spend':>8}{'min':>6}{'rework':>9}{'clean 1st':>11}{'escaped':>9}{'closed':>8}{'aborted':>9}"]
+        for a, rs in by_arm(in_test(runs)).items():
+            s = arm_stats(rs, seen)
+            out.append(f"  {a:<6}{s['n']:>6}{num(s['spend']):>8}{num(s['min']):>6}{part(s['rework'], s['n']):>9}{part(*s['clean']):>11}{part(s['escaped'], s['soaked']):>9}{s['closed']:>8}{s['aborted']:>9}")
         out.append("")
     else:
         out += ["No A/B test on. Start one: /anderson:eval ab", ""]
@@ -415,8 +440,8 @@ def page(runs, seen):
         for a, c in zip(EXP["arms"], ("--s1", "--s2")):
             s = arm_stats([r for r in in_test(runs) if r["state"]["flow"] == a], seen)
             v = cells(s)
-            rows.append([f'<span class="key" style="background:var({c})"></span>{a}', f"{v[0]} of {EXP['per_arm']}", num(s["spend"]), *v[1:]])
-        ab = f'<p class="says">{E(says)}</p>' + table(["flow", "runs", "spend", *cols[1:]], rows)
+            rows.append([f'<span class="key" style="background:var({c})"></span>{a}', f"{v[0]} of {EXP['per_arm']}", num(s["spend"]), *v[1:], s["aborted"]])
+        ab = f'<p class="says">{E(says)}</p>' + table(["flow", "runs", "spend", *cols[1:], "aborted"], rows)
     else:
         ab = '<p class="says">No A/B test is on. Start one with <code>/anderson:eval ab</code>.</p>'
     charts = "".join([line_chart("Seat tokens per run (median)", [(w, s["tokens"]) for w, s in big], num),
