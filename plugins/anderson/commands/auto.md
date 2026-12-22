@@ -597,6 +597,8 @@ for tuning tiers and crew patterns (`runlog.py --summary`).
       Set `diff_panel: <pass | killed-by-arbiter | killed-by-vote>`.
       Consolidate per-lens review files (+ arbiter's, if any) into `plan.md`'s `## 🔭 Review`
       as `### Diff review — <lens> (round <n>)` subsections — the durable PR record.
+      Every round, pass or fail, NORMAL included, append `- diff_blocking: <n>` under `## Done so far`
+      (findings standing after the gate's ruling, 0 on a pass): the run log reads it.
 
    h. On GATE FAIL — rework. CLEAN UP the round, then re-enter at the PANEL (NOT step 1):
       i. Per-round reset: set `diff_verdict`/`arbiter` back to pending (per-lens review files

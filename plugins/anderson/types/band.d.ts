@@ -17,6 +17,7 @@ export type Seat = {
 export type Pipe = {
   task: string
   stage: string
+  gate?: string
   diffVerdict: string
   seenAt: number
 }

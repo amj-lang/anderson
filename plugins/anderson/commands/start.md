@@ -77,6 +77,14 @@ per message, as its last line, and wait for it to finish — two Agent calls in 
 run in parallel and the reviewer judges files that don't exist yet. Step 5's plan crew seats are
 the one exception: they all read the same finished plan and each writes only its own file.
 
+QUICK: some goals don't need a pipeline. When the goal already says the exact change (a typo, a label,
+a constant, one obvious line), touches one file, and hits nothing in the SENSITIVE CLAUSE, skip the
+planner and every review seat: make the change yourself, run the tests that cover it plus lint, write
+a five-line `plan.md` (H1, `**Kind:**`, 🎯 What, 🤔 Why, one ✅ criterion with its evidence) and an
+`audit.md` with its `**Files changed:**` line, set `tier: trivial`, `tier_reason: quick`,
+`stage: diff_review`, `gate: human`, `diff_verdict: unreviewed`, and print `/anderson:approve-plan`'s
+TRIVIAL Gate 2 card. The change turns out bigger than one obvious edit → undo it and plan as usual.
+
 RESUME FROM AUTO: when `feature-research/<task>/plan.md` already exists and state.md says
 `stage: grill` (an auto run stopped on a 🔴 question, auto.md step 4g), do steps 1-2's state
 checks only, skip the planner (step 3) and go straight to step 4 GRILL on that plan (auto
@@ -148,7 +156,10 @@ already routed the tier).
 3b. ROUTE — read the `## 📈 Scorecard` Planner column from plan.md (Risk, Coupling, Confidence,
    Testability) and compute the tier per TIER above. Write `tier: <t>` to state.md and rewrite
    the plan.md `**Tier:**` line per TIER LINE (one Edit). The tier comes before the grill
-   because it sizes the grill too.
+   because it sizes the grill too. Then run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/bin/evals.py" assign feature-research/<task>`: it writes `flow:
+   full|lean` to state.md (one arm of the A/B test when `/anderson:eval ab` is on, else full).
+   Never choose or change the flow yourself: a hand-picked arm ruins the comparison.
 4. GRILL.
    TRIVIAL GRILL (tier is trivial): no triage pass and no table walks. Ask only what a human
    must ratify: each LB row of `## ✅ Decisions` and each `derived` criterion, as 🔴 questions in
@@ -270,7 +281,7 @@ already routed the tier).
 
    PLAN CREW — who sits before THE ORACLE, so security and performance calls land in the plan,
    not in a rework after the code exists. From the repo root run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --plan feature-research/<task>/plan.md --hint <lenses> <plan.md "Files touched">`
+   `python3 "${CLAUDE_PLUGIN_ROOT}/bin/crew.py" <tier> --plan feature-research/<task>/plan.md --flow <state.md flow> --hint <lenses> <plan.md "Files touched">`
    (lenses from plan.md's `**Crew hint:**` line, plus `security` when state.md has `sensitive: yes`;
    drop `--hint` when that leaves none): one line per
    seat, `<lens> <PERSONA> <agent> <model/effort> <reason>`, or `none` (always `none` at TRIVIAL
@@ -295,7 +306,7 @@ already routed the tier).
      assumptions: <n> load-bearing · all confirmed ✓   (each criterion has its own proof)
      scorecard: Risk <r> · Confidence <c> · Coupling <k> · Reversibility <v>
      tier <TIER> · plan_review <model/effort> · implement sonnet/medium · diff_review <model/effort | none (trivial: you review the diff)>
-     plan crew <PERSONA + … | none><, plan_tally line — or "">
+     flow <full | lean><, A/B test — or ""> · plan crew <PERSONA + … | none><, plan_tally line — or "">
      verdict <plan_verdict> → /anderson:approve-plan <task> — or "approved, go" · full plan: feature-research/<task>/plan.md
    ```
    SPLIT CARD: when plan.md has a `## 🔪 Slices` section (Size ≥ 2 slices, never in slice mode),
@@ -309,7 +320,7 @@ already routed the tier).
            verdict <plan_verdict> → split into <n> slices on one branch + one PR and approve slice 1? (y / n = no split)
    ```
    `n` → plain Gate 1, exactly as today (slice 1 planned, the rest stay a line in the LB Scope row).
-   `y` → SPLIT, then continue exactly as `/anderson:approve-plan <task>` (invoke that skill):
+   `y` → SPLIT, then approve as in APPROVED IN WORDS below:
    1. Write `feature-research/<task>.slices.md` (outside the task dir, so it survives each ship):
       ```
       # <task> slices
@@ -330,6 +341,14 @@ already routed the tier).
       contracts, and that they ship as one PR (`save_comment`). No sub-issues; NEVER edit the
       parent's description. MCP failure → say so, continue.
    3. Add `slices:` and `slice: 1/<n>` to the STATE block.
+
+   GATE 1 TALK GOES TO DISK: approval clears this conversation (implement would otherwise re-read
+   the whole grill on every turn). Whatever I say at this card that changes the work, fold into plan.md
+   and state.md before you answer. If it isn't on disk, implement will never see it.
+   APPROVED IN WORDS ("approved, go", "lgtm", `y` to a split): don't run approve-plan in this session.
+   Set `gate: approved` in state.md, print
+   `plan approved · a fresh session starts by itself (nothing after 10 s? /anderson:approve-plan <task>)`
+   and end your turn. The band mod clears the session and runs the command.
 
    Halt is unconditional even on a ship verdict. GATE-BLOCK RULE: the gate is not approvable while
    any `## ✅ Decisions` LB row is unconfirmed (✗) — the grill above should have caught this, but

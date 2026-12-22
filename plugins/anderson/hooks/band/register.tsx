@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Pipe, Seat } from '../../types/band'
-import { act, agentFile, band, billedTokens, C, costLine, effortOf, parseState, persona, verdict } from './band'
+import { act, agentFile, band, billedTokens, C, clearThen, costLine, effortOf, mainLine, parseState, persona, verdict } from './band'
 import { frame, portraitFor, SIZE } from './portraits'
 
 const seatsA = atom({ plugin: 'anderson', key: 'seats' } as const, {})
@@ -16,6 +16,37 @@ let ledger = Promise.resolve()
 
 // state.md is written by tools (sed, Edit) that raise no event, so the band re-reads it on the clock.
 const POLL_TICKS = 8 // x 250 ms = 2 s
+
+/** Append one line to the task's cost.jsonl, only while its scratch dir lives (approve-diff removes it; a write would recreate it). */
+async function log($: EngineInterface, line: string) {
+  const task = await read($, taskA)
+  const dir = task && `${await $.session.root()}/feature-research/${task}`
+  if (!dir || !(await $.fs.exists(`${dir}/state.md`))) return
+  ledger = ledger.then(async () => {
+    const old = await $.fs.read(`${dir}/cost.jsonl`).catch(() => '')
+    await $.fs.write(`${dir}/cost.jsonl`, old + line)
+  }).catch(() => {})
+  await ledger
+}
+
+const APPROVE = 'anderson:approve-plan'
+const RETRY_MS = 250
+const RETRIES = 20 // 5 s: session.load refuses while the turn that asked for it is still closing
+
+/** Approving the plan starts a fresh conversation. Everything implement needs is on disk, and the grill's
+ *  context would be re-read on every later turn (75% of the main session's cost). From a timer, because the
+ *  swap only runs between turns. Where it can't (desktop, web), the command still runs, uncleared. */
+function approveFresh($: EngineInterface, args: string) {
+  $.clock.after(RETRY_MS, () => clearThen(
+    async () => !(await $.session.load({ messages: [] })).skip,
+    async cleared => {
+      if (!cleared) $.ui.toast('anderson: this session could not be cleared, going on in it')
+      await $.command.run({ command: APPROVE, args }).catch(() => $.ui.toast(`anderson: type /${APPROVE} ${args}`))
+    },
+    () => $.clock.sleep(RETRY_MS),
+    RETRIES,
+  ))
+}
 
 /** Task slugs a prompt names: `/anderson:<cmd> <slug>` first, then every `feature-research/<task>/` path. */
 export function tasksOf(text: string): string[] {
@@ -46,6 +77,7 @@ async function loadPipe($: EngineInterface): Promise<Pipe | null> {
   return {
     task: s.task ?? '?',
     stage: s.stage ?? '?',
+    gate: s.gate ?? '',
     diffVerdict: s.diff_verdict ?? '',
     seenAt: prev && prev.task === s.task ? prev.seenAt : now,
   }
@@ -58,6 +90,7 @@ async function refresh($: EngineInterface) {
 
 export const register: Register = on => {
   let timer: { cancel(): void } | undefined
+  let approved: string | undefined // the task a worded approval already launched
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     await refresh($)
@@ -120,23 +153,26 @@ export const register: Register = on => {
           const billed = u ? billedTokens(u) : undefined
           const v = verdict(e.answer, e.reason === 'answer')
           await update($, seatsA, s => (s[id] ? { ...s, [id]: { ...s[id], doneAt: now, tokens, billed, ...v } } : s))
-          // Ledger: only while the task's scratch dir lives (approve-diff removes it; a write would recreate it).
-          const task = await read($, taskA)
-          const dir = task && `${await $.session.root()}/feature-research/${task}`
-          if (dir && (await $.fs.exists(`${dir}/state.md`))) {
-            const line = costLine({ ...seats[id], tokens, billed }, now)
-            ledger = ledger.then(async () => {
-              const old = await $.fs.read(`${dir}/cost.jsonl`).catch(() => '')
-              await $.fs.write(`${dir}/cost.jsonl`, old + line)
-            }).catch(() => {})
-            await ledger
-          }
+          await log($, costLine({ ...seats[id], tokens, billed }, now))
         }
-      }
+      } else if (u) await log($, mainLine(u, await $.clock.now()))
       await refresh($)
+      // Approved in words ("approved, go", "y" to a split): start.md wrote `gate: approved` and ended the turn.
+      const p = await read($, pipeA)
+      if (!id && p?.stage === 'plan_review' && p.gate === 'approved') {
+        if (approved !== p.task) { approved = p.task; approveFresh($, p.task) }
+      } else if (!id) approved = undefined
     } catch {}
     return r
   })
+
+  // Typed /anderson:approve-plan: hold it, clear, run it again. The second pass comes from this plugin.
+  on('command.run', { command: APPROVE }, async ($, e, next) => {
+    const args = e.args.trim() || (await read($, taskA).catch(() => null)) || ''
+    if (e.origin.kind === 'plugin' || !args) return next(e)
+    approveFresh($, args)
+    return { text: `plan approved · fresh session, then implement (${args})` }
+  }).catch(($, e, next) => next(e))
 
   // A new prompt from the person: finished seats have been read, clear them.
   on('prompt.submit', async ($, e, next) => {

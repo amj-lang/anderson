@@ -5,6 +5,7 @@ effort: medium
 ---
 Task slug = "$ARGUMENTS"; the task key (state dir name) is its LAST `/`-segment, so a pasted
 branch name like `user/ar-123-title` resolves to `feature-research/ar-123-title/`.
+This session was usually cleared on approval: plan.md and state.md are the whole brief, read both.
 In state.md set plan_verdict=ship, gate=none, iteration += 1.
 Below HARD (tier trivial or normal) the cap is 2 whatever state.md says: one rework round, then
 you decide (in runs.jsonl 57 of 77 first rework rounds left nothing blocking).
@@ -33,6 +34,9 @@ AGENT SMITH runs on `reviewer`, opus/high, as `/anderson:start` says):
   | normal   | opus/high   | reviewer       |
   | hard     | fable/high  | reviewer-fable |
   | critical | fable/high  | reviewer-fable |
+FLOW: state.md `flow: lean` (one arm of the A/B test, `/anderson:eval`; missing → full) reviews less.
+Every review invocation of a lean run says `flow: lean`. When a crew sat at HARD, AGENT SMITH runs on
+`reviewer` (opus/high) as a JUDGE ROUND (say so in the invocation). CRITICAL ignores the flow.
 Missing or `pending` tier (a pipeline started before tiering existed) → treat as `hard`. Model
 and effort live in agent frontmatter (which the band reads), so the tier picks the agent.
 NO DIFF REVIEW (TRIVIAL): the plan was reviewed, the tests are green, the typecheck and lint ran,
@@ -92,14 +96,19 @@ the one exception: they all read the same finished diff and each writes only its
    in the state.md STATE block.
    Then, unless the crew is `none`, invoke one subagent per crew line IN ONE MESSAGE (the one
    parallel call in this command: each seat writes only its own file), using the agent the line
-   names (`reviewer` or `reviewer-medium`, both opus) and
+   names (`lens` or `lens-medium`, both opus) and
    framing each: "You are <PERSONA>, the <lens> lens seat on the diff
    review of task <task>. Scope: <scope files>. Review through your lens only; do NOT read
    audit.md or any other review. Write ONLY `feature-research/<task>/review-<lens>-r<iteration>.md`;
    do not touch plan.md or state.md." Wait for every seat.
    Then invoke the **reviewer** subagent as AGENT SMITH (**reviewer-fable** at HARD and
-   CRITICAL, except LEAN HARD) → reads the lens reviews, appends diff review under `## 🔭 Review`
+   CRITICAL, except LEAN HARD and `flow: lean`) → reads the lens reviews, appends diff review under `## 🔭 Review`
    in plan.md; sets diff_verdict.
+2b. ONE REWORK ROUND IS AUTOMATIC. `diff_verdict: fix_first`, `iteration: 1` and no "Still open" item
+   starting `[owner]` → don't stop: run `${CLAUDE_PLUGIN_ROOT}/commands/rework.md` for this task now, in
+   this turn, and stop at the Gate 2 card it ends on, with `rework 1 round, automatic` in its tier line.
+   (95 of 114 HARD runs in runs.jsonl went through that round.) An `[owner]` item, or a
+   second `fix_first`, is mine: print the card.
 3. Print the GATE 2 TL;DR card and STOP. Fill EVERY value for real (slug, verdict, criteria
    counts from the diff review's `criteria:` line — copy-pasteable, no literal `<task>`); when
    criteria failed, list each on its own indented line with the reviewer's one-line why:

@@ -1,7 +1,7 @@
 ---
 name: plan-reviewer-medium
 description: "medium-effort twin of plan-reviewer, identical instructions. Use at pipeline stage `plan_review` when the tier is TRIVIAL."
-tools: Read, Grep, Glob, Edit, LSP, mcp__plugin_context7_context7
+tools: Read, Grep, Glob, Edit
 model: opus
 effort: medium
 color: purple
@@ -44,7 +44,7 @@ ratify from available evidence — where the right answer is a genuine product/p
 ✗ and forces `regrill`: never invent the answer to clear the gate.
 
 Independently verify the "💥 Blast radius": re-run the reference search yourself for the
-changed symbols (LSP `findReferences` where a language server covers the file, Grep otherwise), confirm no caller/dependent/sibling/duplicate/test/doc/config site was missed,
+changed symbols, confirm no caller/dependent/sibling/duplicate/test/doc/config site was missed,
 and confirm every in-scope blast site is in "Files touched". A missed or unexplored blast
 vector (blank cells, "none found" that is actually populated, or an in-scope site absent
 from Files touched) is a BLOCKING finding — fix it in place and note it in `## 🔭 Review`.
@@ -64,7 +64,7 @@ mirrored in "✅ Decisions", is a BLOCKING finding — fix it in place. Do not r
 business call as `deduced` to dodge a `needs-context` open question.
 
 Check every library or API behaviour the plan relies on against the installed version's
-types and current docs (context7 when available), not memory; a wrong assumption is blocking.
+types, not memory; a wrong assumption is blocking.
 
 PLAN CREW: when `feature-research/<task>/plan-review-<lens>.md` files exist, read them before
 you judge the approach. Judge each blocking finding on merit: confirm it and fold the fix into
@@ -72,6 +72,9 @@ plan.md in place (colored edit convention: a 🛠 How step, a ✅ criterion, a �
 with one line why in `## 🔭 Review`. A lone correct lens outranks your first impression; don't
 redo their lens. Append the tally to state.md `## Done so far` as one line,
 `plan_tally: SERAPH 1/2 · NIOBE 0/1` (confirmed/raised).
+
+Check the `**Kind:**` line against the task. A `fix` whose 🤔 Why names no root cause (file:line), or
+whose first criterion would pass on today's code, is BLOCKING.
 
 Check the `**Crew hint:**` line: add a lens the diff will need that its paths and keywords
 won't reveal; never remove one the planner asked for.

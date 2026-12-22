@@ -2,12 +2,14 @@
 """Pick the review crew (the lens seats that join THE ORACLE or AGENT SMITH) from what the task touches.
 
 Deterministic on purpose: routing is pattern matching, not a model call.
-usage: crew.py <tier> [--hint lens,lens] [--plan plan.md] <file>...   (run from the repo root)
+usage: crew.py <tier> [--hint lens,lens] [--plan plan.md] [--flow lean] <file>...   (run from the repo root)
   diff review: files = the diff scope; changed lines come from `git diff HEAD`. Below HARD only
   the plan's Crew hint seats a lens (the pattern seats confirmed 0 of 6 findings there).
   plan review (--plan): files = plan.md "Files touched"; the plan's text stands in for changed
   lines, and only security + performance sit (leftovers needs a diff; the plan-reviewer's
   blast-radius check owns planned dead code). At TRIVIAL only the Crew hint seats a lens.
+  --flow lean (the A/B arm, bin/evals.py): the plan review seats only hinted lenses; `sensitive: yes`
+  arrives as a hint, so SERAPH still judges every sensitive plan. The diff review is unchanged.
 prints one line per summoned lens: `<lens> <PERSONA> <agent> <model/effort> <reason>`, or `none`.
 Every seat runs on opus; effort is frontmatter-only, so the effort picks the agent.
 
@@ -61,12 +63,13 @@ def changed(path):
 PLAN_LENSES = ("security", "performance")
 
 
-def crew(tier, files, hints=(), plan=None):
+def crew(tier, files, hints=(), plan=None, flow="full"):
     """plan: the plan.md lines at plan review (no diff yet), None at diff review."""
     hard = tier in ("hard", "critical")
     # TRIVIAL (Risk ≤ 2, and the sensitive clause already took anything touching auth/secrets/entry
     # points) pays for no pattern seat at either review; only the plan's Crew hint seats one.
-    plan_patterns = plan is not None and tier != "trivial"
+    lean = flow == "lean" and tier != "critical"
+    plan_patterns = plan is not None and tier != "trivial" and not lean
     picks = {}
     if plan_patterns:
         if any(SEC_CODE.search(l) for l in plan):
@@ -75,7 +78,7 @@ def crew(tier, files, hints=(), plan=None):
             picks["performance"] = "plan text"
     # ponytail: below HARD the diff crew rode regex hits and confirmed 0 of 6 findings (runs.jsonl,
     # 0.74.0); AGENT SMITH covers it. Only the plan's Crew hint seats a lens there now.
-    if plan_patterns or hard:
+    if plan_patterns or (hard and not (lean and plan is not None)):
         for path in files:
             added, removed = changed(path) if plan is None else ([], [])
             if SEC_PATH.search(path):
@@ -86,14 +89,14 @@ def crew(tier, files, hints=(), plan=None):
                 picks.setdefault("performance", f"{path}")
             if CODE.search(path) and any(l.strip() for l in removed):
                 picks.setdefault("leftovers", f"removed code in {path}")
-    if hard:
+    if hard and not (lean and plan is not None):
         picks.setdefault("security", f"tier {tier}")
     for lens in hints:  # the plan's Crew hint: add-only, never removes a rule's pick
         picks.setdefault(lens, "hint from plan")
     if plan is not None:
         picks = {lens: why for lens, why in picks.items() if lens in PLAN_LENSES}
-    seat = {"security": ("reviewer", "opus/high")}
-    below = ("reviewer", "opus/high") if hard else ("reviewer-medium", "opus/medium")
+    seat = {"security": ("lens", "opus/high")}
+    below = ("lens", "opus/high") if hard else ("lens-medium", "opus/medium")
     return [(lens, PERSONA[lens], *seat.get(lens, below), why) for lens, why in picks.items()]
 
 
@@ -102,6 +105,7 @@ if __name__ == "__main__":
     ap.add_argument("tier")
     ap.add_argument("files", nargs="*")
     ap.add_argument("--hint", default="", help="comma-separated lenses from the plan's Crew hint")
+    ap.add_argument("--flow", default="full", choices=("full", "lean"), help="state.md flow:")
     ap.add_argument("--plan", help="plan.md: pick the plan-review crew instead of the diff crew")
     args = ap.parse_args()
     plan = None
@@ -112,5 +116,5 @@ if __name__ == "__main__":
     for h in hints:
         if h not in PERSONA:
             print(f"crew.py: ignoring unknown hint lens '{h}' (use {', '.join(PERSONA)})", file=sys.stderr)
-    seats = crew(args.tier.lower(), args.files, [h for h in hints if h in PERSONA], plan)
+    seats = crew(args.tier.lower(), args.files, [h for h in hints if h in PERSONA], plan, args.flow)
     print("\n".join(" ".join(s) for s in seats) or "none")

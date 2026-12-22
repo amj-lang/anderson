@@ -52,6 +52,10 @@ type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tok
 export const billedTokens = (u: Usage) =>
   Math.round(u.input_tokens + 0.1 * (u.cache_read_input_tokens ?? 0) + 1.25 * (u.cache_creation_input_tokens ?? 0) + 5 * u.output_tokens)
 
+/** The main session's own turn, same ledger. start = end: it wraps the seats, so its time is not added to theirs. */
+export const mainLine = (u: Usage, end: number) =>
+  JSON.stringify({ stage: 'orchestrator', seat: 'MAIN', tokens: u.input_tokens + u.output_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), billed: billedTokens(u), start: end, end }) + '\n'
+
 /** One-line verdict from a finished seat's answer. */
 export function verdict(answer: string, ok: boolean): { verdict: string; bad: boolean } {
   if (!ok) return { verdict: '✗ aborted', bad: true }
@@ -79,6 +83,17 @@ export function parseState(text: string): Record<string, string> {
     if (m?.[1] && m[2] !== undefined) out[m[1]] = m[2]
   }
   return out
+}
+
+/** Clear the session, then run: `clear` is retried because the engine refuses it while a turn is still closing.
+ *  `run` always happens, exactly once: an approval is never lost to a session that can't be cleared. */
+export async function clearThen(clear: () => Promise<boolean>, run: (cleared: boolean) => Promise<unknown>, wait: () => Promise<unknown>, tries: number) {
+  let cleared = false
+  for (let i = 0; i < tries && !cleared; i++) {
+    cleared = await clear().catch(() => false)
+    if (!cleared) await wait()
+  }
+  await run(cleared)
 }
 
 /** The command the human types next at a gate, or undefined while nothing waits on them. */

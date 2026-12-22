@@ -93,7 +93,7 @@ opus/high from HARD up. At TRIVIAL only the plan's `**Crew hint:**` seats a lens
 At diff review the crew is summoned from the diff itself, **from HARD up only**: below HARD the
 pattern seats confirmed 0 of 6 findings in `runs.jsonl` (0.74.0), so only the plan's `**Crew hint:**`
 seats a lens there. Same
-`reviewer` prompt, always on opus; the effort picks the agent (`reviewer-medium` or `reviewer`):
+`lens` prompt (agents/lens.md), always on opus; the effort picks the agent (`lens-medium` or `lens`):
 
 | Persona | Lens | Summoned when | trivial | normal | hard | critical |
 |---|---|---|---|---|---|---|
@@ -134,7 +134,7 @@ SERAPH sits, the `regressions+security` panel lens narrows to `regressions`.
 - **The seat is set by picking the agent.** The Agent tool takes a per-call `model` and `effort`,
   but the band reads both from agent frontmatter (the spawn event carries no effort), so each
   off-default seat keeps a twin agent (`plan-reviewer-fable`, `plan-reviewer-medium`,
-  `reviewer-fable`, `reviewer-medium`) with the same instructions
+  `reviewer-fable`, `lens-medium`) with the same instructions
   (`test/test_agent_variants.py` fails if they drift) and its own `model:` / `effort:`. Edit the
   base file, then copy its body into every twin.
 - **Never `max`, never `xhigh`, never `low` on a pipeline agent.** `max` is uncapped thinking for
@@ -145,6 +145,39 @@ SERAPH sits, the `regressions+security` panel lens narrows to `regressions`.
   route, dispatch and print cards. A main session left at `high` on Fable thinks before every
   step of that routing. `/anderson:auto` keeps the session's own effort: it is one long
   unattended turn, and lower effort stops early more often.
+
+## Flow and kind
+
+Three things shape a run, and each answers one question:
+
+| | Decides | Set by |
+|---|---|---|
+| **tier** | how much review | the Scorecard and the diff |
+| **kind** | the first step (a `fix` starts from its root cause and a test that fails today) | the planner's `**Kind:**` line |
+| **flow** | which version of the review we are testing | `bin/evals.py assign`, never by hand |
+
+Every kind keeps the same stages. In 145 runs with a readable PR, 112 were `feat`, and size and risk moved cost and
+rework far more than kind did, so kind gets no routes of its own until the `By kind of task` table in
+`/anderson:eval` shows a reason.
+
+**The A/B test** (`/anderson:eval ab`, off by default). Gated NORMAL and HARD tasks alternate between
+two flows, balanced inside each tier. TRIVIAL is already minimal, CRITICAL is never experimented on,
+slices share one diff review, and auto has another gate.
+
+| | full | lean |
+|---|---|---|
+| plan review | THE ORACLE + SERAPH / NIOBE by pattern | THE ORACLE + hinted lenses (SERAPH whenever `sensitive: yes`) |
+| diff crew at HARD | SERAPH, NIOBE, THE MEROVINGIAN | the same |
+| AGENT SMITH at HARD | full review, fable/high | JUDGE ROUND, opus/high: rules on the crew, criteria, one correctness read |
+| a finding about a test or evidence only | `local`: fix, then a review | `proof`: fix, suite, no review |
+
+Why these cuts: reviewing cost 2.5× implementing (133 sessions, Nov 9 to Dec 16); 39 of 84 blocking
+items were docs or test evidence; the diff crew was confirmed 210 times out of 245 at HARD; and plans
+with more confirmed plan-crew findings did not get cleaner diffs. Security keeps its seat on both arms.
+
+Reading it: 20 shipped runs per arm (enough to see a ~40% saving, given the spread between runs), then
+7 days after the merges to count escaped bugs. `spend` is billing-weighted tokens, seats plus main
+session, compared per planned token within a tier. The report proposes; you switch the flow.
 
 ## The short path (TRIVIAL)
 
@@ -169,8 +202,10 @@ Why it is safe to skip the diff review there, and only there:
   back at this tier.
 - You still read the diff at Gate 2 (gated) or on the draft PR (auto), and both say no review ran.
 
-A change you can already see (a typo, a renamed label, a one-line fix) does not need anderson at
-all: ask for it directly. The pipeline starts paying for itself when the plan is worth reviewing.
+Shorter still, QUICK: a goal that is one obvious edit in one file (a typo, a label, a constant), nothing
+sensitive, skips the planner and the plan review too. The main session makes the edit, runs its tests and
+stops at Gate 2 (`tier_reason: quick`). The 12 PRs under 50 source lines cost a median 6.1M tokens and 19
+minutes each: the pipeline starts paying for itself when the plan is worth reviewing.
 
 ## Where Fable sits
 
